@@ -3,8 +3,9 @@ from base64 import b32encode
 import qrcode
 import qrcode.image.svg
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_http_methods
 from django_otp import login as otp_login
@@ -13,6 +14,7 @@ from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.auth import (
+    PASSWORD_CHANGED,
     TWO_FACTOR_ENROLLED,
     TWO_FACTOR_FAILED,
     TWO_FACTOR_VERIFIED,
@@ -96,6 +98,17 @@ def two_factor_verify(request):
         record_user_event(TWO_FACTOR_FAILED, user.pk)
         error = True
     return render(request, "auth/two_factor_verify.html", {"error": error})
+
+
+class RsatPasswordChangeView(PasswordChangeView):
+    template_name = "auth/password_change.html"
+    success_url = reverse_lazy("home")
+
+    def form_valid(self, form):
+        form.user.must_change_password = False
+        response = super().form_valid(form)
+        record_user_event(PASSWORD_CHANGED, form.user.pk)
+        return response
 
 
 @login_required

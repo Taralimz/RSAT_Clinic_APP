@@ -25,6 +25,7 @@ from core.crypto import keyed_hash
 from core.fields import Sealed
 from core.models import UserSite
 from core.permissions import (
+    ASSIGNED,
     FULL,
     Perm,
     require_any_site_permission,
@@ -225,6 +226,45 @@ def update_client_identity(client_id, identity):
         _apply_pii(pii, identity)
         pii.save()
     return client
+
+
+def _sites_at_level(levels, wanted):
+    return {site_id for site_id, level in levels.items() if level == wanted}
+
+
+def viewable_clients():
+    """Clients the actor may list. Linkage staff get only their assigned clients."""
+    named = site_levels(Perm.CLIENT_LIST)
+    uic_only = site_levels(Perm.CLIENT_LIST_UIC_ONLY)
+    if not named and not uic_only:
+        raise PermissionDenied("Missing permission: client.list")
+    full = _sites_at_level(named, FULL) | _sites_at_level(uic_only, FULL)
+    assigned = _sites_at_level(named, ASSIGNED) - full
+    with site_scope(full | assigned):
+        visible = Q(pk__in=Client.objects.filter(site_id__in=full).values("pk"))
+        if full:
+            visible |= Q(pk__in=ClientSite.objects.filter(site_id__in=full).values("client_id"))
+        if assigned:
+            visible |= Q(
+                pk__in=ClientAssignment.objects.filter(
+                    user_id=get_actor_id(), site_id__in=assigned
+                ).values("client_id")
+            )
+        return Client.objects.filter(visible)
+
+
+def nickname_visible_ids(client_ids):
+    """Which of these clients the actor may see by nickname. Lab-only sites may not."""
+    levels = site_levels(Perm.CLIENT_LIST)
+    if not levels:
+        return set()
+    with site_scope(levels):
+        clients = viewable_clients().filter(pk__in=client_ids)
+        return set(clients.values_list("pk", flat=True))
+
+
+def can_reveal_pii():
+    return bool(site_levels(Perm.PII_REVEAL))
 
 
 def assign_client(client_id, user, site):

@@ -10,6 +10,15 @@ docker compose up --build
 
 ตรวจสถานะระบบที่ http://localhost:8000/healthz
 
+## สร้างผู้ดูแลคนแรก
+
+```sh
+docker compose run --rm web python manage.py migrate
+docker compose run --rm web python manage.py bootstrap_admin --username <ชื่อผู้ใช้> --site-code <รหัส> --site-name <ชื่อสาขา>
+```
+
+คำสั่งนี้แสดงรหัสผ่านชั่วคราวครั้งเดียว และรันได้ครั้งเดียวต่อฐานข้อมูล จากนั้นเข้า http://localhost:8000/login/ เปลี่ยนรหัสผ่าน และตั้ง 2FA
+
 ## คำสั่งที่ใช้บ่อย
 
 ```sh
@@ -33,6 +42,9 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `core/audit.py` | เขียน audit log ใช้ `log_access` ทุกครั้งที่เปิดดู PII |
 | `core/permissions.py` | ตารางสิทธิ์และการตรวจสิทธิ์ตามสาขา |
 | `core/auth.py`, `core/auth_views.py` | ล็อกบัญชี, audit การ login, 2FA และรีเซ็ต 2FA |
+| `core/staff.py`, `core/admin_views.py` | จัดการเจ้าหน้าที่และสาขา |
+| `core/current_site.py` | สาขาที่ผู้ใช้กำลังทำงาน (`site_required`) |
+| `clients/forms.py`, `clients/views.py` | หน้ารายการ, ลงทะเบียน, รายละเอียด และเปิดดู PII |
 | `templates/` | หน้าจอ Django |
 | `rules/logic.py` | ตัวประมวลผลกฎรูปแบบ JsonLogic แบบเข้มงวด |
 | `rules/models.py` | `Rule`, `RuleVersion` และขั้นตอนอนุมัติกฎ |

@@ -13,7 +13,16 @@ from core.models import Site, User, UserSite
 from tests.sample.models import SampleRecord
 
 # Tables that are not service data. Adding to this list needs a security review.
-NOT_SERVICE_TABLES = {"User", "Site", "Role", "UserSite", "AuditLog", "Rule", "RuleVersion"}
+NOT_SERVICE_TABLES = {
+    "User",
+    "Site",
+    "Role",
+    "UserSite",
+    "AuditLog",
+    "Rule",
+    "RuleVersion",
+    "ChoiceOption",
+}
 # django_otp tables hold staff credentials, not service data.
 
 

@@ -8,6 +8,7 @@ from core.context import actor_context, site_scope
 from core.models import accessible_site_ids
 
 TWO_FACTOR_EXEMPT_PATHS = {"/login/", "/logout/", "/2fa/setup/", "/2fa/verify/", "/healthz"}
+PASSWORD_CHANGE_ALLOWED_PATHS = {"/password/change/", "/logout/", "/healthz"}
 
 
 def _valid_ip(value):
@@ -49,13 +50,21 @@ class RequestContextMiddleware:
 
 
 class TwoFactorRequiredMiddleware:
-    """Sends signed-in users who have not passed 2FA to setup or verification."""
+    """Enforces the sign-in order: replace a temporary password, then pass 2FA.
+
+    The password comes first so that whoever issued a temporary password cannot
+    enroll their own 2FA device on the account unnoticed.
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         user = request.user
+        if user.is_authenticated and user.must_change_password:
+            if request.path not in PASSWORD_CHANGE_ALLOWED_PATHS:
+                return redirect("password_change")
+            return self.get_response(request)
         exempt = request.path in TWO_FACTOR_EXEMPT_PATHS or request.path.startswith(
             f"/{settings.STATIC_URL.lstrip('/')}"
         )

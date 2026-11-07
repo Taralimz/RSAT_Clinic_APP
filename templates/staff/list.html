@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}เจ้าหน้าที่{% endblock %}
+{% block content %}
+<h1>เจ้าหน้าที่</h1>
+<p><a href="{% url 'staff_new' %}">เพิ่มเจ้าหน้าที่</a></p>
+<table>
+  <tr><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>สถานะ</th></tr>
+  {% for person, roles in staff %}
+  <tr>
+    <td><a href="{% url 'staff_detail' person.pk %}">{{ person.username }}</a></td>
+    <td>{% for role in roles %}{{ role.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+    <td>{% if person.is_active %}ใช้งาน{% else %}ปิดบัญชี{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

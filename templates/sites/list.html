@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}สาขา{% endblock %}
+{% block content %}
+<h1>สาขา</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<table>
+  <tr><th>สาขา</th><th>สถานะ</th><th>เปลี่ยนสถานะ</th></tr>
+  {% for site in sites %}
+  <tr>
+    <td>{{ site }}</td>
+    <td>{{ site.get_status_display }}</td>
+    <td>
+      <form method="post" action="{% url 'site_status' site.pk %}">
+        {% csrf_token %}
+        <select name="status" aria-label="สถานะ">
+          {% for value, label in statuses %}
+          <option value="{{ value }}"{% if value == site.status %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit">บันทึก</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<h2>เปิดสาขาใหม่</h2>
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">สร้างสาขา</button>
+</form>
+{% endblock %}

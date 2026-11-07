@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}ข้อมูลระบุตัวตน{% endblock %}
+{% block content %}
+<h1>ข้อมูลระบุตัวตน</h1>
+<table>
+  <tr><th>ชื่อ</th><td>{{ pii.first_name|default:"-" }}</td></tr>
+  <tr><th>นามสกุล</th><td>{{ pii.last_name|default:"-" }}</td></tr>
+  <tr><th>วันเกิด (ค.ศ.)</th><td>{{ pii.birth_date|default:"-" }}</td></tr>
+  <tr><th>เลขบัตร</th><td>{{ pii.national_id|default:"-" }}</td></tr>
+  <tr><th>เบอร์โทร</th><td>{{ pii.phone|default:"-" }}</td></tr>
+  <tr><th>LINE</th><td>{{ pii.line_id|default:"-" }}</td></tr>
+  <tr><th>ที่อยู่</th><td>{{ pii.address|default:"-" }}</td></tr>
+</table>
+<p><a href="{% url 'client_detail' client_id %}">กลับ</a></p>
+{% endblock %}

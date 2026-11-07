@@ -1,5 +1,7 @@
 """Shared fixtures. All names and values here are fictional."""
 import pytest
+from django_otp import DEVICE_ID_SESSION_KEY
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.context import site_scope
 from core.models import Role, Site, User, UserSite
@@ -39,6 +41,21 @@ def user_a(site_a, role):
     user = User.objects.create_user("fictional_a", password="fictional-pass-1")
     UserSite.objects.create(user=user, site=site_a, role=role)
     return user
+
+
+@pytest.fixture
+def login_as(client):
+    """Sign the test client in as a user who has passed 2FA."""
+
+    def login(user):
+        client.force_login(user)
+        device, _ = TOTPDevice.objects.get_or_create(user=user, name="test", confirmed=True)
+        session = client.session
+        session[DEVICE_ID_SESSION_KEY] = device.persistent_id
+        session.save()
+        return client
+
+    return login
 
 
 @pytest.fixture

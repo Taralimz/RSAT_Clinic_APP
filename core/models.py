@@ -10,6 +10,7 @@ from core.base import AuditedModel, AuditMixin
 class User(AuditMixin, AbstractUser):
     license_number = models.CharField("เลขใบอนุญาตประกอบวิชาชีพ", max_length=50, blank=True)
     is_rule_approver = models.BooleanField("อนุมัติกฎทางคลินิกได้", default=False)
+    must_change_password = models.BooleanField("ต้องเปลี่ยนรหัสผ่าน", default=False)
     failed_login_count = models.PositiveIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
 
@@ -66,6 +67,31 @@ class Role(AuditedModel):
 
     def __str__(self):
         return self.name
+
+
+class ChoiceOption(AuditedModel):
+    """Configurable dropdown values. Records store the code, never the label."""
+
+    class Group(models.TextChoices):
+        SEX_AT_BIRTH = "sex_at_birth", "เพศกำเนิด"
+        GENDER_IDENTITY = "gender_identity", "อัตลักษณ์ทางเพศ"
+        NATIONALITY = "nationality", "สัญชาติ"
+
+    group = models.CharField("กลุ่ม", max_length=30, choices=Group.choices)
+    code = models.CharField("รหัส", max_length=50)
+    label = models.CharField("ข้อความ", max_length=100)
+    sort_order = models.PositiveIntegerField("ลำดับ", default=0)
+    is_active = models.BooleanField("ใช้งานอยู่", default=True)
+
+    class Meta:
+        db_table = "choice_option"
+        ordering = ["group", "sort_order", "pk"]
+        constraints = [
+            models.UniqueConstraint(fields=["group", "code"], name="unique_choice_code")
+        ]
+
+    def __str__(self):
+        return self.label
 
 
 class UserSite(AuditedModel):

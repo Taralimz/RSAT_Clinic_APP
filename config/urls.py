@@ -3,15 +3,34 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 from django.views.generic import RedirectView
 
-from core.auth_views import RsatLoginView, home, two_factor_setup, two_factor_verify
+from clients import views as client_views
+from core import admin_views
+from core.auth_views import (
+    RsatLoginView,
+    RsatPasswordChangeView,
+    home,
+    two_factor_setup,
+    two_factor_verify,
+)
 from core.views import healthz
 
 urlpatterns = [
     path("", home, name="home"),
     path("login/", RsatLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
+    path("password/change/", RsatPasswordChangeView.as_view(), name="password_change"),
     path("2fa/setup/", two_factor_setup, name="two_factor_setup"),
     path("2fa/verify/", two_factor_verify, name="two_factor_verify"),
+    path("site/select/", admin_views.site_select, name="site_select"),
+    path("staff/", admin_views.staff_list, name="staff_list"),
+    path("staff/new/", admin_views.staff_new, name="staff_new"),
+    path("staff/<int:user_id>/", admin_views.staff_detail, name="staff_detail"),
+    path("sites/", admin_views.site_list, name="site_list"),
+    path("sites/<int:site_id>/status/", admin_views.site_status, name="site_status"),
+    path("clients/", client_views.client_list, name="client_list"),
+    path("clients/new/", client_views.client_new, name="client_new"),
+    path("clients/<int:client_id>/", client_views.client_detail, name="client_detail"),
+    path("clients/<int:client_id>/reveal/", client_views.client_reveal, name="client_reveal"),
     # Admin has its own password form, which must not sidestep the login flow above.
     path("admin/login/", RedirectView.as_view(pattern_name="login")),
     path("admin/", admin.site.urls),

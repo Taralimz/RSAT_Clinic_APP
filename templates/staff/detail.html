@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ target.username }}{% endblock %}
+{% block content %}
+<h1>{{ target.username }}</h1>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<h2>บทบาทในสาขานี้</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="revoke">
+  {% for membership in held %}
+  <p>{{ membership.role.name }}
+    <button type="submit" name="role" value="{{ membership.role.code }}">ถอดบทบาท</button></p>
+  {% endfor %}
+</form>
+<h2>เพิ่มบทบาท</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="grant">
+  <p><select name="role" aria-label="บทบาท">
+    {% for role in roles %}<option value="{{ role.code }}">{{ role.name }}</option>{% endfor %}
+  </select></p>
+  <button type="submit">เพิ่มบทบาท</button>
+</form>
+<h2>บัญชี</h2>
+<form method="post">
+  {% csrf_token %}
+  <p><button type="submit" name="action" value="reset_2fa">รีเซ็ต 2FA</button></p>
+  <p><button type="submit" name="action" value="deactivate">ปิดบัญชี</button></p>
+</form>
+{% endblock %}

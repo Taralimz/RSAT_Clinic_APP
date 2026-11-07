@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}ลงทะเบียน{% endblock %}
+{% block content %}
+<h1>ลงทะเบียนผู้รับบริการ</h1>
+<p>ชื่อและวันเกิดไม่บังคับ ถ้าไม่ระบุ ระบบจะออกรหัสแยกให้</p>
+<form method="post" autocomplete="off">
+  {% csrf_token %}
+  {% if matches %}
+  <h2 class="error">พบเคสที่อาจซ้ำ</h2>
+  <p>UIC ตรงกันไม่ได้แปลว่าเป็นคนเดียวกัน กรุณาตรวจกับผู้รับบริการก่อนเลือก</p>
+  <table>
+    <tr><th>UIC</th><th>ชื่อเล่น</th><th>สาขาหลัก</th><th></th></tr>
+    {% for match in matches %}
+    <tr>
+      <td>{{ match.uic }}</td>
+      <td>{{ match.nickname }}</td>
+      <td>{{ match.home_site_name }}</td>
+      <td>
+        <input type="hidden" name="distinct" value="{{ match.client_id }}">
+        <button type="submit" name="same_client" value="{{ match.client_id }}">เป็นคนเดียวกัน</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  <p><button type="submit" name="confirm_distinct" value="1">คนละคนทั้งหมด สร้างเคสใหม่</button></p>
+  {% endif %}
+  {{ form.as_p }}
+  <button type="submit">ตรวจเคสซ้ำและบันทึก</button>
+</form>
+{% endblock %}

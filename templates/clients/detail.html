@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ client.uic }}{% endblock %}
+{% block content %}
+<h1>{{ client.uic }}</h1>
+{% if nickname %}<p>ชื่อเล่น: {{ nickname }}</p>{% endif %}
+{% if can_reveal %}
+<h2>ข้อมูลระบุตัวตน</h2>
+<p>การเปิดดูจะถูกบันทึกทุกครั้ง</p>
+<form method="post" action="{% url 'client_reveal' client.pk %}">
+  {% csrf_token %}
+  <p><label for="id_reason">เหตุผล</label>
+    <input id="id_reason" name="reason" maxlength="200"></p>
+  <button type="submit">เปิดดูข้อมูล</button>
+</form>
+{% endif %}
+{% endblock %}

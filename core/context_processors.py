@@ -1,0 +1,17 @@
+from core.permissions import Perm, has_permission_at_any_site, site_levels
+
+
+def nav(request):
+    """Menu visibility only. Permissions are enforced in services, not here."""
+    if not request.user.is_authenticated:
+        return {}
+    return {
+        "nav": {
+            "clients": bool(
+                site_levels(Perm.CLIENT_LIST) or site_levels(Perm.CLIENT_LIST_UIC_ONLY)
+            ),
+            "register": bool(site_levels(Perm.CLIENT_REGISTER)),
+            "staff": bool(site_levels(Perm.USER_MANAGE)),
+            "sites": has_permission_at_any_site(Perm.SYSTEM_MANAGE),
+        }
+    }
