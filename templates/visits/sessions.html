@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}รอบบริการ{% endblock %}
+{% block content %}
+<h1>รอบบริการที่เปิดอยู่</h1>
+<table>
+  <tr><th>รอบ</th><th>เปิดเมื่อ</th><th></th></tr>
+  {% for session in sessions %}
+  <tr>
+    <td>{{ session }}</td>
+    <td>{{ session.created_at|date:"H:i" }}</td>
+    <td>
+      <form method="post" action="{% url 'session_close' session.pk %}">
+        {% csrf_token %}
+        <button type="submit">ปิดรอบ</button>
+      </form>
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="3">ยังไม่มีรอบที่เปิดอยู่</td></tr>
+  {% endfor %}
+</table>
+<h2>เปิดรอบใหม่</h2>
+<form method="post">
+  {% csrf_token %}
+  <p><label for="id_kind">ประเภท</label>
+    <select id="id_kind" name="kind">
+      {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_location_name">สถานที่ (บังคับสำหรับ Mobile)</label>
+    <input id="id_location_name" name="location_name" maxlength="200"></p>
+  <p><label for="id_latitude">ละติจูด</label><input id="id_latitude" name="latitude" inputmode="decimal"></p>
+  <p><label for="id_longitude">ลองจิจูด</label><input id="id_longitude" name="longitude" inputmode="decimal"></p>
+  <button type="submit">เปิดรอบ</button>
+</form>
+{% endblock %}

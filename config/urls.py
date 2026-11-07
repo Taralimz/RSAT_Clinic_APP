@@ -13,6 +13,7 @@ from core.auth_views import (
     two_factor_verify,
 )
 from core.views import healthz
+from visits import views as visit_views
 
 urlpatterns = [
     path("", home, name="home"),
@@ -31,6 +32,11 @@ urlpatterns = [
     path("clients/new/", client_views.client_new, name="client_new"),
     path("clients/<int:client_id>/", client_views.client_detail, name="client_detail"),
     path("clients/<int:client_id>/reveal/", client_views.client_reveal, name="client_reveal"),
+    path("clients/<int:client_id>/visit/", visit_views.visit_start, name="visit_start"),
+    path("sessions/", visit_views.session_list, name="session_list"),
+    path("sessions/<int:session_id>/close/", visit_views.session_close, name="session_close"),
+    path("queue/", visit_views.queue_board, name="queue_board"),
+    path("visits/<int:visit_id>/move/", visit_views.visit_move, name="visit_move"),
     # Admin has its own password form, which must not sidestep the login flow above.
     path("admin/login/", RedirectView.as_view(pattern_name="login")),
     path("admin/", admin.site.urls),

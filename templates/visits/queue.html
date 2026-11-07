@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load lookup %}
+{% block title %}กระดานคิว{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
+{% block content %}
+<h1>กระดานคิว</h1>
+<p>หน้านี้รีเฟรชเองทุก 30 วินาที</p>
+{% for status, entries in columns.items %}
+<h2>{{ statuses|get_item:status }} ({{ entries|length }})</h2>
+<table>
+  {% for entry in entries %}
+  <tr>
+    <td><a href="{% url 'client_detail' entry.visit.client_id %}">{{ entry.visit.client.uic }}</a> {{ entry.nickname }}</td>
+    <td>รอ {{ entry.entered_at|timesince }}</td>
+    <td>
+      <form method="post" action="{% url 'visit_move' entry.visit.pk %}">
+        {% csrf_token %}
+        {% if entry.next_status %}
+        <button type="submit" name="to" value="{{ entry.next_status }}">ไป {{ statuses|get_item:entry.next_status }}</button>
+        {% endif %}
+        <button type="submit" name="to" value="left">ออกก่อนรับบริการ</button>
+      </form>
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td>ไม่มีเคส</td></tr>
+  {% endfor %}
+</table>
+{% endfor %}
+{% endblock %}

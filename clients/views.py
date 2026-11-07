@@ -17,7 +17,9 @@ from clients.services import (
     viewable_clients,
 )
 from core.current_site import site_required
-from core.permissions import Perm, require_site_permission
+from core.permissions import FULL, Perm, require_site_permission, site_levels
+from visits.services import open_sessions, unfinished_visit
+from visits.views import visit_sources
 
 PAGE_SIZE = 50
 
@@ -84,6 +86,13 @@ def client_detail(request, client_id):
         "nickname": client.nickname if client.pk in nickname_visible_ids([client.pk]) else "",
         "can_reveal": can_reveal_pii(),
     }
+    if site_levels(Perm.QUEUE_MANAGE).get(request.site.pk) == FULL:
+        context.update(
+            can_start_visit=True,
+            sessions=open_sessions(request.site),
+            sources=visit_sources(),
+            unfinished=unfinished_visit(client.pk),
+        )
     return render(request, "clients/detail.html", context)
 
 

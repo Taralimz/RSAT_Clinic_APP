@@ -41,7 +41,7 @@ def notes_seen_by(user, verified=True):
 
 
 def test_every_project_table_is_site_scoped_or_explicitly_exempt():
-    for label in ("core", "rules", "clients", "sample"):
+    for label in ("core", "rules", "clients", "visits", "sample"):
         for model in apps.get_app_config(label).get_models():
             if model.__name__ not in NOT_SERVICE_TABLES:
                 assert issubclass(model, SiteScopedModel), model.__name__

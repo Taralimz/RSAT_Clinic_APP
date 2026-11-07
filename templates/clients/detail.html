@@ -3,6 +3,29 @@
 {% block content %}
 <h1>{{ client.uic }}</h1>
 {% if nickname %}<p>ชื่อเล่น: {{ nickname }}</p>{% endif %}
+{% if can_start_visit %}
+<h2>Visit</h2>
+{% if unfinished %}
+<p>มี Visit ที่ยังไม่เสร็จ สถานะ: {{ unfinished.get_status_display }} <a href="{% url 'queue_board' %}">ดูกระดานคิว</a></p>
+{% elif sessions %}
+<form method="post" action="{% url 'visit_start' client.pk %}">
+  {% csrf_token %}
+  <p><label for="id_session">รอบบริการ</label>
+    <select id="id_session" name="session">
+      {% for session in sessions %}<option value="{{ session.pk }}">{{ session }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_source">ที่มาของเคส</label>
+    <select id="id_source" name="source">
+      {% for source in sources %}<option value="{{ source.code }}">{{ source.label }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_source_detail">รายละเอียดที่มา เช่น แพลตฟอร์ม</label>
+    <input id="id_source_detail" name="source_detail" maxlength="100"></p>
+  <button type="submit">เริ่ม Visit</button>
+</form>
+{% else %}
+<p>ยังไม่มีรอบบริการที่เปิดอยู่ <a href="{% url 'session_list' %}">เปิดรอบบริการ</a></p>
+{% endif %}
+{% endif %}
 {% if can_reveal %}
 <h2>ข้อมูลระบุตัวตน</h2>
 <p>การเปิดดูจะถูกบันทึกทุกครั้ง</p>

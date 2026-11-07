@@ -76,6 +76,7 @@ class ChoiceOption(AuditedModel):
         SEX_AT_BIRTH = "sex_at_birth", "เพศกำเนิด"
         GENDER_IDENTITY = "gender_identity", "อัตลักษณ์ทางเพศ"
         NATIONALITY = "nationality", "สัญชาติ"
+        VISIT_SOURCE = "visit_source", "ที่มาของเคส"
 
     group = models.CharField("กลุ่ม", max_length=30, choices=Group.choices)
     code = models.CharField("รหัส", max_length=50)

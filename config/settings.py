@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "core",
     "rules",
     "clients",
+    "visits",
 ]
 
 MIDDLEWARE = [

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}RSAT Clinic{% endblock %}</title>
+  {% block head %}{% endblock %}
   <style>
     body { font-family: sans-serif; max-width: 52rem; margin: 1.5rem auto; padding: 0 1rem; }
     nav { display: flex; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid #ccc; }
@@ -22,10 +23,13 @@
     <a href="{% url 'home' %}">หน้าหลัก</a>
     {% if nav.clients %}<a href="{% url 'client_list' %}">ผู้รับบริการ</a>{% endif %}
     {% if nav.register %}<a href="{% url 'client_new' %}">ลงทะเบียน</a>{% endif %}
+    {% if nav.queue %}<a href="{% url 'queue_board' %}">กระดานคิว</a>
+    <a href="{% url 'session_list' %}">รอบบริการ</a>{% endif %}
     {% if nav.staff %}<a href="{% url 'staff_list' %}">เจ้าหน้าที่</a>{% endif %}
     {% if nav.sites %}<a href="{% url 'site_list' %}">สาขา</a>{% endif %}
   </nav>
   {% endif %}
+  {% for message in messages %}<p class="error">{{ message }}</p>{% endfor %}
   {% block content %}{% endblock %}
 </body>
 </html>
