@@ -2,18 +2,26 @@ from django.contrib.auth.models import AbstractUser
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import Q
+from django.utils import timezone
 
 from core.base import AuditedModel, AuditMixin
 
 
 class User(AuditMixin, AbstractUser):
     license_number = models.CharField("เลขใบอนุญาตประกอบวิชาชีพ", max_length=50, blank=True)
+    is_rule_approver = models.BooleanField("อนุมัติกฎทางคลินิกได้", default=False)
+    failed_login_count = models.PositiveIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
 
     audit_sensitive_fields = frozenset({"password"})
-    audit_ignored_fields = frozenset({"last_login"})
+    audit_ignored_fields = frozenset({"last_login", "failed_login_count", "locked_until"})
 
     class Meta:
         db_table = "app_user"
+
+    @property
+    def is_locked(self):
+        return self.locked_until is not None and self.locked_until > timezone.now()
 
     def delete(self, using=None, keep_parents=False):
         raise NotImplementedError("Users are deactivated with is_active, never deleted")

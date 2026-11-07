@@ -3,6 +3,7 @@
 The all_sites managers skip site filtering. They exist for duplicate checks and may
 only be used in clients/services.py, which a test enforces.
 """
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -81,6 +82,25 @@ class ClientPII(SiteScopedModel):
     class Meta:
         db_table = "client_pii"
         default_manager_name = "objects"
+
+
+class ClientAssignment(SiteScopedModel):
+    """Gives a Linkage worker access to one client at one site."""
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="assignments")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="client_assignments"
+    )
+
+    class Meta:
+        db_table = "client_assignment"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["client", "user", "site"],
+                condition=Q(deleted_at__isnull=True),
+                name="unique_active_client_assignment",
+            )
+        ]
 
 
 class ClientSite(SiteScopedModel):

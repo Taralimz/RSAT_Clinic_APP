@@ -18,7 +18,20 @@ def site_b(db):
 
 @pytest.fixture
 def role(db):
-    return Role.objects.create(code="test_role", name="บทบาทสมมติ")
+    return Role.objects.get(code="REC")
+
+
+@pytest.fixture
+def member(db):
+    """Create a fictional user holding the given role codes at a site."""
+
+    def create(username, site, *role_codes):
+        user, _ = User.objects.get_or_create(username=username)
+        for code in role_codes:
+            UserSite.objects.create(user=user, site=site, role=Role.objects.get(code=code))
+        return user
+
+    return create
 
 
 @pytest.fixture

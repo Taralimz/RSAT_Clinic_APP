@@ -14,11 +14,13 @@ from tests.sample.models import SampleRecord
 
 # Tables that are not service data. Adding to this list needs a security review.
 NOT_SERVICE_TABLES = {"User", "Site", "Role", "UserSite", "AuditLog", "Rule", "RuleVersion"}
+# django_otp tables hold staff credentials, not service data.
 
 
-def notes_seen_by(user):
+def notes_seen_by(user, verified=True):
     request = RequestFactory().get("/")
     request.user = user
+    user.is_verified = lambda: verified
     seen = []
 
     def view(_request):
@@ -102,6 +104,10 @@ def test_user_sees_only_assigned_site(user_a, record_a, record_b):
     assert notes_seen_by(user_a) == ["record-a"]
 
 
+def test_password_alone_without_2fa_sees_nothing(user_a, record_a):
+    assert notes_seen_by(user_a, verified=False) == []
+
+
 def test_superuser_gets_no_cross_site_access(record_a, record_b):
     admin = User.objects.create_superuser("fictional_admin", password="fictional-pass-2")
     assert notes_seen_by(admin) == []
@@ -122,6 +128,7 @@ def test_inactive_site_removes_access(user_a, site_a, record_a, status):
 def test_scope_is_cleared_when_view_raises(user_a):
     request = RequestFactory().get("/")
     request.user = user_a
+    user_a.is_verified = lambda: True
 
     def view(_request):
         raise ValueError("boom")

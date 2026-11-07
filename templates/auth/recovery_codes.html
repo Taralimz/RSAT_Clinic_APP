@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}รหัสสำรอง{% endblock %}
+{% block content %}
+<h1>รหัสสำรอง</h1>
+<p>เก็บรหัสเหล่านี้ไว้ในที่ปลอดภัย แต่ละรหัสใช้ได้ครั้งเดียว และจะไม่แสดงอีก</p>
+<ul>
+  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+</ul>
+<p><a href="{% url 'home' %}">ไปหน้าหลัก</a></p>
+{% endblock %}

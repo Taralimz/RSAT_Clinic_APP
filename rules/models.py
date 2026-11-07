@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import PermissionDenied
 from django.db import models, transaction
 from django.db.models import F, Max, Q
 from django.utils import timezone
@@ -6,6 +7,7 @@ from django.utils import timezone
 from core.base import AuditedModel
 from core.context import get_actor_id
 from core.models import User
+from core.permissions import Perm, has_permission_at_any_site
 from rules.logic import InvalidRule, RuleError, evaluate, validate_logic
 
 
@@ -57,6 +59,8 @@ class Rule(AuditedModel):
         return super().delete(using=using, keep_parents=keep_parents)
 
     def new_draft(self, *, logic, allowed_results=(), test_cases=()):
+        if not has_permission_at_any_site(Perm.RULE_DRAFT):
+            raise PermissionDenied("Missing permission: rule.draft")
         with transaction.atomic():
             Rule.objects.select_for_update().get(pk=self.pk)
             latest = RuleVersion.all_objects.filter(rule=self).aggregate(Max("version"))
@@ -196,7 +200,10 @@ class RuleVersion(AuditedModel):
             raise RuleApprovalError("Approval needs a known author and approver")
         if approver_id in (self.created_by_id, self.updated_by_id):
             raise RuleApprovalError("The approver must not have written this version")
-        if not User.objects.get(pk=approver_id).license_number:
+        approver = User.objects.get(pk=approver_id)
+        if not approver.is_rule_approver:
+            raise RuleApprovalError("This user has not been granted rule approval")
+        if not approver.license_number:
             raise RuleApprovalError("The approver needs a professional license number")
         if not self.test_cases:
             raise RuleApprovalError("Approval needs at least one test case")

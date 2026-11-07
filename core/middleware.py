@@ -1,9 +1,13 @@
 import ipaddress
 
 from django.conf import settings
+from django.shortcuts import redirect
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.context import actor_context, site_scope
 from core.models import accessible_site_ids
+
+TWO_FACTOR_EXEMPT_PATHS = {"/login/", "/logout/", "/2fa/setup/", "/2fa/verify/", "/healthz"}
 
 
 def _valid_ip(value):
@@ -26,14 +30,36 @@ def client_ip(request):
 
 
 class RequestContextMiddleware:
-    """Sets the actor and site scope. Anonymous requests get an empty scope."""
+    """Sets the actor and site scope.
+
+    Anyone who has not passed 2FA gets no actor and an empty scope, so a correct
+    password alone cannot read service data, whatever a view does.
+    """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
         user = request.user
-        actor_id = user.pk if user.is_authenticated else None
-        site_ids = accessible_site_ids(actor_id) if actor_id else frozenset()
+        verified = user.is_authenticated and user.is_verified()
+        actor_id = user.pk if verified else None
+        site_ids = accessible_site_ids(actor_id) if verified else frozenset()
         with actor_context(actor_id, client_ip(request)), site_scope(site_ids):
             return self.get_response(request)
+
+
+class TwoFactorRequiredMiddleware:
+    """Sends signed-in users who have not passed 2FA to setup or verification."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        user = request.user
+        exempt = request.path in TWO_FACTOR_EXEMPT_PATHS or request.path.startswith(
+            f"/{settings.STATIC_URL.lstrip('/')}"
+        )
+        if user.is_authenticated and not user.is_verified() and not exempt:
+            enrolled = TOTPDevice.objects.filter(user=user, confirmed=True).exists()
+            return redirect("two_factor_verify" if enrolled else "two_factor_setup")
+        return self.get_response(request)

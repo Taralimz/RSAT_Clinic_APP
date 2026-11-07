@@ -9,10 +9,13 @@ DELETE = "delete"
 VIEW_PII = "view_pii"
 
 
-def record(action, *, model_label, object_pk, site_id=None, changes=None, detail=""):
+def record(
+    action, *, model_label, object_pk, site_id=None, changes=None, detail="", user_id=None
+):
+    """Record an event. Pass user_id only before the actor is set, such as at login."""
     audit_log = apps.get_model("core", "AuditLog")
     return audit_log.objects.create(
-        user_id=get_actor_id(),
+        user_id=user_id if user_id is not None else get_actor_id(),
         action=action,
         model_label=model_label,
         object_pk=str(object_pk),

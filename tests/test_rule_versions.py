@@ -1,5 +1,6 @@
 """All rules here are fictional and are not real testing guidelines."""
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from core.context import actor_context
@@ -24,14 +25,17 @@ CASES = [
 
 
 @pytest.fixture
-def author(db):
-    return User.objects.create_user("fictional_author", password="fictional-pass-4")
+def author(member, site_a):
+    return member("fictional_author", site_a, "SU")
 
 
 @pytest.fixture
 def approver(db):
     return User.objects.create_user(
-        "fictional_approver", password="fictional-pass-5", license_number="FICTION-001"
+        "fictional_approver",
+        password="fictional-pass-5",
+        license_number="FICTION-001",
+        is_rule_approver=True,
     )
 
 
@@ -94,8 +98,29 @@ def test_new_version_retires_the_old_one(rule, live, author, approver):
     assert evaluate_rule(CODE, {"t": "reactive"}).version == 2
 
 
+def test_only_permitted_role_can_draft(rule, member, site_a):
+    with pytest.raises(PermissionDenied):
+        draft(rule, member("fictional_counselor", site_a, "CNS"))
+
+
+def test_superuser_flag_cannot_draft(rule):
+    admin = User.objects.create_superuser("fictional_root", password="fictional-pass-7")
+    with pytest.raises(PermissionDenied):
+        draft(rule, admin)
+
+
+def test_approval_right_is_granted_per_person(rule, author):
+    licensed = User.objects.create_user(
+        "fictional_licensed", password="fictional-pass-8", license_number="FICTION-003"
+    )
+    version = draft(rule, author)
+    with pytest.raises(RuleApprovalError):
+        approve(version, licensed)
+
+
 def test_author_cannot_approve_own_version(rule, author):
     author.license_number = "FICTION-002"
+    author.is_rule_approver = True
     author.save()
     version = draft(rule, author)
     with pytest.raises(RuleApprovalError):
@@ -112,7 +137,9 @@ def test_last_editor_cannot_approve(rule, author, approver):
 
 
 def test_approver_needs_license_number(rule, author):
-    unlicensed = User.objects.create_user("fictional_other", password="fictional-pass-6")
+    unlicensed = User.objects.create_user(
+        "fictional_other", password="fictional-pass-6", is_rule_approver=True
+    )
     version = draft(rule, author)
     with pytest.raises(RuleApprovalError):
         approve(version, unlicensed)

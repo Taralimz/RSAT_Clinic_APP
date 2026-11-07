@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}เข้าสู่ระบบ{% endblock %}
+{% block content %}
+<h1>เข้าสู่ระบบ</h1>
+{% if form.errors %}
+<p class="error">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกล็อกชั่วคราว</p>
+{% endif %}
+<form method="post">
+  {% csrf_token %}
+  <label for="id_username">ชื่อผู้ใช้</label>
+  <input id="id_username" name="username" autocomplete="username" required autofocus>
+  <label for="id_password">รหัสผ่าน</label>
+  <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">เข้าสู่ระบบ</button>
+</form>
+{% endblock %}

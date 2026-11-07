@@ -31,6 +31,9 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `core/context.py` | ผู้กระทำและขอบเขตสาขาของคำขอปัจจุบัน |
 | `core/middleware.py` | ตั้งผู้กระทำ, IP และขอบเขตสาขาจากผู้ใช้ที่ล็อกอิน |
 | `core/audit.py` | เขียน audit log ใช้ `log_access` ทุกครั้งที่เปิดดู PII |
+| `core/permissions.py` | ตารางสิทธิ์และการตรวจสิทธิ์ตามสาขา |
+| `core/auth.py`, `core/auth_views.py` | ล็อกบัญชี, audit การ login, 2FA และรีเซ็ต 2FA |
+| `templates/` | หน้าจอ Django |
 | `rules/logic.py` | ตัวประมวลผลกฎรูปแบบ JsonLogic แบบเข้มงวด |
 | `rules/models.py` | `Rule`, `RuleVersion` และขั้นตอนอนุมัติกฎ |
 | `rules/services.py` | `evaluate_rule` สำหรับรันกฎเวอร์ชันที่ใช้งานอยู่ |
@@ -50,6 +53,12 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 - ห้ามใช้ raw SQL หรือ `_base_manager` อ่านข้อมูลบริการ เพราะข้ามการกรองสาขา
 - `update()`, `bulk_create()` และ `bulk_update()` ถูกบล็อกเพราะข้าม audit ให้ save ทีละรายการ
 - ฟิลด์ที่ห้ามเก็บค่าใน audit log ต้องใส่ใน `audit_sensitive_fields`
+
+## การตรวจสิทธิ์
+
+- ตรวจใน service ด้วย `require_site_permission` หรือ `site_levels` ไม่ใช่ตรวจแค่ใน view หรือ template
+- สิทธิ์ใหม่ต้องเพิ่มใน `core/permissions.py` และ docs/permissions.md พร้อมกัน
+- ผู้ใช้ใหม่ทุกคนต้องตั้ง 2FA เมื่อเข้าระบบครั้งแรก
 
 ## การจัดการ PII
 
@@ -72,6 +81,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 - ค่าลับต้องมาจาก environment ระบบจะไม่เริ่มทำงานถ้าไม่มี `DJANGO_SECRET_KEY` หรือค่าฐานข้อมูล
 - `DJANGO_DEBUG` เป็น false เมื่อไม่ได้ตั้งค่า และเปิดการบังคับ HTTPS, secure cookies และ HSTS
 - ต้องวางหลัง reverse proxy ที่เขียนทับ `X-Forwarded-Proto` เสมอ เพราะ Django เชื่อ header นี้
+- ตาราง `otp_totp_totpdevice` เก็บ secret ของ 2FA และ `otp_static_statictoken` เก็บรหัสสำรองแบบไม่เข้ารหัส ต้องจำกัดการเข้าถึงฐานข้อมูลและไฟล์สำรอง
 - `PII_ENCRYPTION_KEYS` และ `PII_HASH_KEY` ต้องสำรองแยกจากสำรองฐานข้อมูล ถ้ากุญแจหาย PII จะกู้ไม่ได้
 - การเปลี่ยนกุญแจเข้ารหัส: ใส่กุญแจใหม่ไว้หน้าสุดและคงกุญแจเก่าไว้ ส่วนการเปลี่ยน `PII_HASH_KEY` ต้องคำนวณ hash ใหม่ทั้งหมด ไม่เช่นนั้นการตรวจเคสซ้ำจะหาเคสเดิมไม่เจอ
 - ตั้ง `AUDIT_TRUSTED_PROXY_COUNT` ตามจำนวน proxy จริง ไม่เช่นนั้น audit log จะบันทึก IP ของ proxy

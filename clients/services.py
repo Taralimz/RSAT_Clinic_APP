@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
-from clients.models import Client, ClientPII, ClientSite
+from clients.models import Client, ClientAssignment, ClientPII, ClientSite
 from clients.uic import (
     candidate_uics,
     first_available_uic,
@@ -20,10 +20,20 @@ from clients.uic import (
     name_letters,
 )
 from core import audit
+from core.context import get_actor_id, site_scope
 from core.crypto import keyed_hash
 from core.fields import Sealed
+from core.models import UserSite
+from core.permissions import (
+    FULL,
+    Perm,
+    require_any_site_permission,
+    require_site_permission,
+    site_levels,
+)
 
 VIEW_MATCH = "view_match"
+PII_DENIED = "pii_denied"
 LAYER_UIC = 1
 LAYER_NATIONAL_ID = 2
 LAYER_NAME_OR_PHONE = 3
@@ -117,6 +127,7 @@ def _match_layers(identity):
 
 def find_matches(identity):
     """Possible duplicates across all sites. A match never proves the same person."""
+    require_any_site_permission(Perm.CLIENT_REGISTER)
     layers = _match_layers(identity)
     clients = Client.all_sites.filter(pk__in=layers).select_related("site")
     matches = []
@@ -175,6 +186,7 @@ def _create_client(identity, site):
 
 def register_client(identity, site, distinct_from=()):
     """Create a client. Every possible match must first be ruled out by staff."""
+    require_site_permission(Perm.CLIENT_REGISTER, site.pk)
     unresolved = {match.client_id for match in find_matches(identity)} - set(distinct_from)
     if unresolved:
         raise UnconfirmedMatches(unresolved)
@@ -193,6 +205,7 @@ def link_existing_client(identity, client_id, site):
 
     The client must match the identity entered, so an ID alone grants no access.
     """
+    require_site_permission(Perm.CLIENT_LINK, site.pk)
     if client_id not in _match_layers(identity):
         raise PermissionDenied("This client does not match the details entered")
     client = Client.all_sites.get(pk=client_id)
@@ -204,9 +217,8 @@ def link_existing_client(identity, client_id, site):
 def update_client_identity(client_id, identity):
     """Correct details at the client's home site. The UIC never changes."""
     client = Client.objects.get(pk=client_id)
-    pii = ClientPII.objects.filter(client=client).first()
-    if pii is None:
-        raise PermissionDenied("Only the home site can change client details")
+    require_site_permission(Perm.CLIENT_EDIT, client.site_id)
+    pii = ClientPII.objects.get(client=client)
     with transaction.atomic():
         _apply_client(client, identity)
         client.save()
@@ -215,9 +227,42 @@ def update_client_identity(client_id, identity):
     return client
 
 
-def reveal_pii(client_id, reason=""):
-    """Decrypt PII for a client this site may access. The audit entry is written first."""
+def assign_client(client_id, user, site):
+    """Give a staff member at this site access to a client as assigned work."""
+    require_site_permission(Perm.LINKAGE_MANAGE, site.pk)
     client = Client.objects.get(pk=client_id)
+    if not UserSite.objects.filter(user=user, site=site).exists():
+        raise PermissionDenied("The assignee does not work at this site")
+    assignment, _ = ClientAssignment.objects.get_or_create(client=client, user=user, site=site)
+    return assignment
+
+
+def _client_for_reveal(client_id):
+    """The client, reached only through sites where the actor may reveal PII."""
+    levels = site_levels(Perm.PII_REVEAL)
+    full = {site_id for site_id, level in levels.items() if level == FULL}
+    assigned = set(levels) - full
+    with site_scope(full):
+        client = Client.objects.filter(pk=client_id).first()
+    if client is None and assigned:
+        with site_scope(assigned):
+            client = Client.objects.filter(
+                pk=client_id,
+                assignments__user_id=get_actor_id(),
+                assignments__site_id__in=assigned,
+                assignments__deleted_at__isnull=True,
+            ).first()
+    return client, bool(levels)
+
+
+def reveal_pii(client_id, reason=""):
+    """Decrypt PII for a client the actor may access. The audit entry is written first."""
+    client, has_permission = _client_for_reveal(client_id)
+    if client is None:
+        audit.record(PII_DENIED, model_label="clients.Client", object_pk=client_id)
+        if not has_permission:
+            raise PermissionDenied("Missing permission: pii.reveal")
+        raise Client.DoesNotExist("Client is not accessible")
     pii = ClientPII.all_sites.get(client=client)
     audit.log_access(pii, detail=reason)
     return {

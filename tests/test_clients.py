@@ -41,6 +41,15 @@ PERSON = ClientIdentity(
 OTHER_PERSON = ClientIdentity(first_name="กมล", last_name="รับทราบ", birth_date=BIRTH)
 
 
+@pytest.fixture(autouse=True)
+def staff(member, site_a, site_b):
+    """A Counselor at both sites, acting by default in these tests."""
+    user = member("fictional_staff", site_a, "CNS")
+    member("fictional_staff", site_b, "CNS")
+    with actor_context(user.pk):
+        yield user
+
+
 @pytest.fixture
 def client_a(site_a):
     with site_scope({site_a.pk}):
@@ -232,12 +241,14 @@ def test_other_site_sees_only_limited_match_details(client_a, site_b):
     assert set(vars(match)) == {"client_id", "uic", "layer", "nickname", "home_site_name"}
 
 
-def test_match_lookup_is_audited(client_a, site_b, user_a):
-    with actor_context(user_a.pk), site_scope({site_b.pk}):
+def test_match_lookup_is_audited(client_a, site_b, staff):
+    earlier_count = AuditLog.objects.filter(action=VIEW_MATCH).count()
+    with site_scope({site_b.pk}):
         find_matches(PERSON)
-    entry = AuditLog.objects.filter(action=VIEW_MATCH).get()
-    assert entry.user == user_a
-    assert entry.object_pk == str(client_a.pk)
+    entries = AuditLog.objects.filter(action=VIEW_MATCH)
+    assert entries.count() == earlier_count + 1
+    assert entries.last().user == staff
+    assert entries.last().object_pk == str(client_a.pk)
 
 
 def test_other_site_cannot_read_client_before_linking(client_a, site_b):
