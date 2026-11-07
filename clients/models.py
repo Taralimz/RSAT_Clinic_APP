@@ -1,0 +1,99 @@
+"""Client tables. `site` is the client's home site.
+
+The all_sites managers skip site filtering. They exist for duplicate checks and may
+only be used in clients/services.py, which a test enforces.
+"""
+from django.db import models
+from django.db.models import Q
+
+from core.base import AuditedManager, SiteScopedManager, SiteScopedModel
+from core.context import current_site_ids
+from core.fields import EncryptedTextField
+
+
+class ClientManager(AuditedManager):
+    """A client is visible at the home site and at sites linked after confirmation."""
+
+    def get_queryset(self):
+        site_ids = current_site_ids()
+        linked = ClientSite.objects.filter(site_id__in=site_ids).values("client_id")
+        return super().get_queryset().filter(Q(site_id__in=site_ids) | Q(pk__in=linked))
+
+
+class Client(SiteScopedModel):
+    uic = models.CharField("UIC", max_length=20, unique=True)
+    nickname = models.CharField("ชื่อเล่น", max_length=100, blank=True)
+    birth_year = models.PositiveIntegerField("ปีเกิด (ค.ศ.)", null=True, blank=True)
+    sex_at_birth = models.CharField("เพศกำเนิด", max_length=50, blank=True)
+    gender_identity = models.CharField("อัตลักษณ์ทางเพศ", max_length=50, blank=True)
+    nationality = models.CharField("สัญชาติ", max_length=50, blank=True)
+    merged_into = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+
+    audit_sensitive_fields = frozenset({"nickname"})
+
+    objects = ClientManager()
+    all_objects = ClientManager(include_deleted=True)
+    all_sites = AuditedManager()
+    all_sites_with_deleted = AuditedManager(include_deleted=True)
+
+    class Meta:
+        db_table = "client"
+        default_manager_name = "objects"
+
+    def __str__(self):
+        return self.uic
+
+
+class ClientPII(SiteScopedModel):
+    """Read through clients.services.reveal_pii, which writes the audit entry."""
+
+    ENCRYPTED_FIELDS = (
+        "first_name",
+        "last_name",
+        "national_id",
+        "phone",
+        "line_id",
+        "address",
+        "birth_date",
+    )
+    HASH_FIELDS = ("national_id_hash", "name_birth_hash", "phone_birth_hash")
+
+    client = models.OneToOneField(Client, on_delete=models.PROTECT, related_name="pii")
+    first_name = EncryptedTextField(null=True, blank=True)
+    last_name = EncryptedTextField(null=True, blank=True)
+    national_id = EncryptedTextField(null=True, blank=True)
+    phone = EncryptedTextField(null=True, blank=True)
+    line_id = EncryptedTextField(null=True, blank=True)
+    address = EncryptedTextField(null=True, blank=True)
+    birth_date = EncryptedTextField(null=True, blank=True)
+    national_id_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    name_birth_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    phone_birth_hash = models.CharField(max_length=64, blank=True, db_index=True)
+
+    audit_sensitive_fields = frozenset(ENCRYPTED_FIELDS + HASH_FIELDS)
+
+    objects = SiteScopedManager()
+    all_objects = SiteScopedManager(include_deleted=True)
+    all_sites = AuditedManager()
+
+    class Meta:
+        db_table = "client_pii"
+        default_manager_name = "objects"
+
+
+class ClientSite(SiteScopedModel):
+    """Links a client to another site after staff confirm it is the same person."""
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="site_links")
+
+    class Meta:
+        db_table = "client_site"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["client", "site"],
+                condition=Q(deleted_at__isnull=True),
+                name="unique_active_client_site",
+            )
+        ]

@@ -1,0 +1,133 @@
+from django.contrib.auth.models import AbstractUser
+from django.core.serializers.json import DjangoJSONEncoder
+from django.db import models
+from django.db.models import Q
+
+from core.base import AuditedModel, AuditMixin
+
+
+class User(AuditMixin, AbstractUser):
+    license_number = models.CharField("เลขใบอนุญาตประกอบวิชาชีพ", max_length=50, blank=True)
+
+    audit_sensitive_fields = frozenset({"password"})
+    audit_ignored_fields = frozenset({"last_login"})
+
+    class Meta:
+        db_table = "app_user"
+
+    def delete(self, using=None, keep_parents=False):
+        raise NotImplementedError("Users are deactivated with is_active, never deleted")
+
+
+class Site(AuditedModel):
+    class Status(models.TextChoices):
+        PREPARING = "preparing", "เตรียม"
+        ACTIVE = "active", "เปิดใช้"
+        SUSPENDED = "suspended", "ระงับ"
+        CLOSED = "closed", "ปิด"
+
+    ACCESSIBLE_STATUSES = (Status.PREPARING, Status.ACTIVE)
+
+    code = models.CharField("รหัสสาขา", max_length=20, unique=True)
+    name = models.CharField("ชื่อสาขา", max_length=200)
+    address = models.TextField("ที่อยู่", blank=True)
+    license_number = models.CharField("เลขใบอนุญาตสถานพยาบาล", max_length=50, blank=True)
+    nhso_code = models.CharField("รหัสหน่วยบริการ สปสช.", max_length=20, blank=True)
+    status = models.CharField(
+        "สถานะ", max_length=20, choices=Status.choices, default=Status.PREPARING
+    )
+    settings = models.JSONField("ค่าตั้ง", default=dict, blank=True)
+
+    class Meta:
+        db_table = "site"
+
+    def __str__(self):
+        return f"{self.code} {self.name}"
+
+    @property
+    def audit_site_id(self):
+        return self.pk
+
+
+class Role(AuditedModel):
+    code = models.CharField("รหัสบทบาท", max_length=50, unique=True)
+    name = models.CharField("ชื่อบทบาท", max_length=100)
+
+    class Meta:
+        db_table = "role"
+
+    def __str__(self):
+        return self.name
+
+
+class UserSite(AuditedModel):
+    """Grants a user a role at a site. Soft deleting it revokes access."""
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="site_roles")
+    site = models.ForeignKey(Site, on_delete=models.PROTECT, related_name="user_roles")
+    role = models.ForeignKey(Role, on_delete=models.PROTECT, related_name="user_sites")
+
+    class Meta:
+        db_table = "user_site"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "site", "role"],
+                condition=Q(deleted_at__isnull=True),
+                name="unique_active_user_site_role",
+            )
+        ]
+
+
+def accessible_site_ids(user_id):
+    """Sites a user may work in. Superuser status grants nothing extra."""
+    return frozenset(
+        UserSite.objects.filter(
+            user_id=user_id,
+            site__status__in=Site.ACCESSIBLE_STATUSES,
+            site__deleted_at__isnull=True,
+        ).values_list("site_id", flat=True)
+    )
+
+
+class AuditLogQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise NotImplementedError("audit_log is append-only")
+
+    def delete(self):
+        raise NotImplementedError("audit_log is append-only")
+
+    delete.queryset_only = True
+
+
+class AuditLog(models.Model):
+    """Append-only. A database trigger also rejects UPDATE and DELETE."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    user = models.ForeignKey(
+        User, null=True, on_delete=models.PROTECT, related_name="audit_entries"
+    )
+    action = models.CharField(max_length=30)
+    model_label = models.CharField(max_length=100)
+    object_pk = models.CharField(max_length=64)
+    site = models.ForeignKey(Site, null=True, on_delete=models.PROTECT, related_name="+")
+    changes = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
+    detail = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True)
+
+    objects = AuditLogQuerySet.as_manager()
+
+    class Meta:
+        db_table = "audit_log"
+        indexes = [
+            models.Index(fields=["model_label", "object_pk"]),
+            models.Index(fields=["user", "created_at"]),
+            models.Index(fields=["site", "created_at"]),
+        ]
+
+    def save(self, **kwargs):
+        if not self._state.adding:
+            raise NotImplementedError("audit_log is append-only")
+        super().save(**kwargs)
+
+    def delete(self, using=None, keep_parents=False):
+        raise NotImplementedError("audit_log is append-only")
