@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}ยืนยันผล{% endblock %}
+{% block content %}
+<h1>ยืนยันผล: {{ result_set.order.test_type.name }}{% if result_set.version > 1 %} (ผลแก้ไข){% endif %}</h1>
+<p>เลขตัวอย่าง {{ result_set.order.specimen.number }} · UIC {{ result_set.order.visit.client.uic }} · รายงานโดย {{ result_set.reported_by.username }}</p>
+{% if result_set.correction_reason %}<p>เหตุผลที่แก้: {{ result_set.correction_reason }}</p>{% endif %}
+<table>
+  <tr><th>รายการ</th><th>ผล</th><th>ชุดตรวจ</th></tr>
+  {% for value in values %}
+  <tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td><td>{{ value.kit|default:"-" }}</td></tr>
+  {% endfor %}
+</table>
+<h2>ผลสรุปที่ระบบจะบันทึก</h2>
+{% if problem %}<p class="error">{{ problem }}</p>
+{% elif interpreted %}<p><strong>{{ interpreted.value }}</strong> (กฎ {{ interpreted.rule_code }} เวอร์ชัน {{ interpreted.version }})</p>
+{% else %}<p>การตรวจนี้ไม่มีกฎแปลผล ระบบจะบันทึกเฉพาะค่าที่รายงาน</p>{% endif %}
+{% if is_reporter %}
+<p class="error">คุณเป็นผู้รายงานผลนี้ จึงยืนยันเองไม่ได้</p>
+{% else %}
+<form method="post">
+  {% csrf_token %}
+  {% if not problem %}<p><button type="submit" name="action" value="confirm">ยืนยันผล</button></p>{% endif %}
+  <p><label for="id_note">เหตุผลที่ส่งกลับ</label><input id="id_note" name="note"></p>
+  <button type="submit" name="action" value="reject">ส่งกลับให้แก้</button>
+</form>
+{% endif %}
+{% endblock %}

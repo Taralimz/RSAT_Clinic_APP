@@ -7,7 +7,7 @@
   <tr><th>รหัส</th><th>ชื่อ / Window period / ใช้งาน</th></tr>
   {% for test in test_types %}
   <tr>
-    <td><code>{{ test.code }}</code></td>
+    <td><a href="{% url 'test_type_detail' test.pk %}"><code>{{ test.code }}</code></a></td>
     <td>
       <form method="post">
         {% csrf_token %}

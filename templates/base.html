@@ -25,6 +25,7 @@
     {% if nav.register %}<a href="{% url 'client_new' %}">ลงทะเบียน</a>{% endif %}
     {% if nav.queue %}<a href="{% url 'queue_board' %}">กระดานคิว</a>
     <a href="{% url 'session_list' %}">รอบบริการ</a>{% endif %}
+    {% if nav.lab %}<a href="{% url 'lab_worklist' %}">งาน Lab</a>{% endif %}
     {% if nav.staff %}<a href="{% url 'staff_list' %}">เจ้าหน้าที่</a>{% endif %}
     {% if nav.sites %}<a href="{% url 'site_list' %}">สาขา</a>
     <a href="{% url 'test_type_list' %}">แคตตาล็อกการตรวจ</a>

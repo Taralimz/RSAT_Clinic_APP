@@ -12,7 +12,9 @@
   <tr>
     <td><a href="{% url 'client_detail' entry.visit.client_id %}">{{ entry.visit.client.uic }}</a> {{ entry.nickname }}</td>
     <td>รอ {{ entry.entered_at|timesince }}
-      {% if status == "pretest" %}<a href="{% url 'pretest' entry.visit.pk %}">บันทึก Pre-test</a>{% endif %}</td>
+      {% if status == "pretest" %}<a href="{% url 'pretest' entry.visit.pk %}">บันทึก Pre-test</a>{% endif %}
+      {% if status == "specimen" %}<a href="{% url 'specimen_new' entry.visit.pk %}">บันทึกตัวอย่าง</a>{% endif %}
+      {% if status == "waiting_result" or status == "posttest" %}<a href="{% url 'visit_results' entry.visit.pk %}">ดูผล</a>{% endif %}</td>
     <td>
       <form method="post" action="{% url 'visit_move' entry.visit.pk %}">
         {% csrf_token %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}บันทึกตัวอย่าง{% endblock %}
+{% block content %}
+<h1>บันทึกตัวอย่าง: {{ visit.client.uic }}</h1>
+<table>
+  {% for order in orders %}
+  <tr><td>{{ order.test_type.name }}</td><td>{{ order.specimen.number|default:"ยังไม่มีตัวอย่าง" }}</td></tr>
+  {% endfor %}
+</table>
+<form method="post">
+  {% csrf_token %}
+  <p><label for="id_method">วิธีเก็บ</label>
+    <select id="id_method" name="method">
+      {% for method in methods %}<option value="{{ method.code }}">{{ method.label }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_collected_at">เวลาเก็บจริง</label>
+    <input id="id_collected_at" name="collected_at" type="datetime-local" value="{{ now }}"></p>
+  <button type="submit">บันทึกและพิมพ์สติกเกอร์</button>
+</form>
+{% endblock %}

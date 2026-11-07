@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}ผลตรวจ{% endblock %}
+{% block content %}
+<h1>ผลตรวจที่ยืนยันแล้ว: {{ visit.client.uic }}</h1>
+{% for result_set, diagnosis in results %}
+<h2>{{ result_set.order.test_type.name }}</h2>
+{% if diagnosis %}
+<p>ผลสรุป: <strong>{{ diagnosis.result }}</strong>{% if diagnosis.is_correction %} <span class="error">(ผลแก้ไข ต้องแจ้งผู้รับบริการใหม่)</span>{% endif %}</p>
+{% endif %}
+<table>
+  {% for value in result_set.values.all %}
+  <tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td></tr>
+  {% endfor %}
+</table>
+{% empty %}
+<p>ยังไม่มีผลที่ยืนยันแล้ว</p>
+{% endfor %}
+{% if results %}<p><a href="{% url 'result_slip' visit.pk %}">พิมพ์ใบผล</a></p>{% endif %}
+{% endblock %}

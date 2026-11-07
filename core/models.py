@@ -78,6 +78,7 @@ class ChoiceOption(AuditedModel):
         NATIONALITY = "nationality", "สัญชาติ"
         VISIT_SOURCE = "visit_source", "ที่มาของเคส"
         KP = "kp", "กลุ่ม KP"
+        SPECIMEN_METHOD = "specimen_method", "วิธีเก็บตัวอย่าง"
 
     group = models.CharField("กลุ่ม", max_length=30, choices=Group.choices)
     code = models.CharField("รหัส", max_length=50)

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}รายงานผล{% endblock %}
+{% block content %}
+<h1>{% if correcting %}แก้ผล{% else %}รายงานผล{% endif %}: {{ order.test_type.name }}</h1>
+<p>เลขตัวอย่าง {{ order.specimen.number }} · UIC {{ order.visit.client.uic }}</p>
+<p>ระบบจะแปลผลสรุปเองเมื่อผู้ยืนยันอีกคนยืนยัน กรอกเฉพาะผลที่ตรวจจริง</p>
+<form method="post">
+  {% csrf_token %}
+  {% for assay, options, kits in rows %}
+  <fieldset>
+    <legend>{{ assay.name }} <code>{{ assay.code }}</code></legend>
+    {% if kits %}
+    <p><label for="id_kit_{{ assay.pk }}">ชุดตรวจ</label>
+      <select id="id_kit_{{ assay.pk }}" name="kit_{{ assay.pk }}">
+        <option value="">เลือก</option>
+        {% for kit in kits %}<option value="{{ kit.pk }}">{{ kit }}</option>{% endfor %}
+      </select></p>
+    {% endif %}
+    <p><label for="id_value_{{ assay.pk }}">ผล{% if assay.unit %} ({{ assay.unit }}){% endif %}</label>
+      {% if assay.kind == "choice" %}
+      <select id="id_value_{{ assay.pk }}" name="value_{{ assay.pk }}">
+        <option value="">ไม่ได้ตรวจ</option>
+        {% for option in options %}<option value="{{ option.code }}">{{ option.label }}</option>{% endfor %}
+      </select>
+      {% else %}
+      <input id="id_value_{{ assay.pk }}" name="value_{{ assay.pk }}" {% if assay.kind == "titer" %}placeholder="1:8"{% else %}inputmode="decimal"{% endif %}>
+      {% endif %}</p>
+  </fieldset>
+  {% endfor %}
+  {% if correcting %}
+  <p><label for="id_reason">เหตุผลที่แก้ผล</label><textarea id="id_reason" name="correction_reason" required></textarea></p>
+  {% endif %}
+  <button type="submit">ส่งผลให้ผู้ยืนยัน</button>
+</form>
+{% endblock %}

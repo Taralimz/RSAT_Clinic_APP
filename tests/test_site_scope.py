@@ -23,6 +23,9 @@ NOT_SERVICE_TABLES = {
     "RuleVersion",
     "ChoiceOption",
     "TestType",
+    "Assay",
+    "AssayOption",
+    "TestKit",
 }
 # django_otp tables hold staff credentials, not service data.
 

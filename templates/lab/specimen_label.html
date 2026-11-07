@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ specimen.number }}{% endblock %}
+{% block content %}
+<div style="border:1px dashed #000; padding:1rem; max-width:20rem; font-family:monospace">
+  <div style="font-size:1.4rem">{{ specimen.number }}</div>
+  <div>{{ specimen.visit.client.uic }}</div>
+  <div>{{ specimen.collected_at|date:"d/m/Y H:i" }}</div>
+</div>
+<p><button type="button" onclick="window.print()">พิมพ์</button></p>
+<p><a href="{% url 'lab_worklist' %}">กลับไปงาน Lab</a></p>
+{% endblock %}

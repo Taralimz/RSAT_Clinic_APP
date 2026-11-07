@@ -1,4 +1,7 @@
 """Central configuration pages: dropdown options and the test catalog."""
+from datetime import date
+from decimal import Decimal, InvalidOperation
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -9,8 +12,17 @@ from django.views.decorators.http import require_http_methods
 
 from core.models import ChoiceOption
 from core.permissions import Perm, has_permission_at_any_site
-from lab.models import TestType
-from lab.services import save_test_type
+from lab.models import Assay, AssayOption, TestKit, TestType
+from lab.services import (
+    CatalogError,
+    add_assay,
+    add_assay_option,
+    add_kit,
+    save_test_type,
+    set_interpretation_rule,
+    toggle_active,
+)
+from rules.models import Rule
 
 
 def _require_system_manage():
@@ -54,6 +66,95 @@ def _window_days(value):
     if not value.isdigit() or not 0 < int(value) <= 365:
         raise ValueError
     return int(value)
+
+
+def _decimal_or_none(value):
+    value = value.strip()
+    if not value:
+        return None
+    try:
+        return Decimal(value)
+    except InvalidOperation:
+        raise CatalogError("ค่าต่ำสุดและสูงสุดต้องเป็นตัวเลข") from None
+
+
+def _apply_catalog_action(request, test_type):
+    action = request.POST.get("action")
+    if action == "set_rule":
+        set_interpretation_rule(test_type, request.POST.get("rule_code", ""))
+    elif action == "add_assay":
+        add_assay(
+            test_type,
+            code=request.POST.get("code", "").strip(),
+            name=request.POST.get("name", "").strip()[:200] or "-",
+            kind=request.POST.get("kind", ""),
+            unit=request.POST.get("unit", "")[:30],
+            min_value=_decimal_or_none(request.POST.get("min_value", "")),
+            max_value=_decimal_or_none(request.POST.get("max_value", "")),
+        )
+    elif action in {"add_option", "add_kit", "toggle_assay"}:
+        assay = Assay.objects.filter(pk=request.POST.get("assay", "0"), test_type=test_type).first()
+        if assay is None:
+            raise Http404
+        if action == "add_option":
+            add_assay_option(
+                assay,
+                code=request.POST.get("code", "").strip(),
+                label=request.POST.get("label", "").strip()[:100] or "-",
+            )
+        elif action == "add_kit":
+            expiry = request.POST.get("expiry_date", "")
+            try:
+                expiry_date = date.fromisoformat(expiry) if expiry else None
+            except ValueError:
+                raise CatalogError("วันหมดอายุไม่ถูกต้อง") from None
+            add_kit(
+                assay,
+                brand=request.POST.get("brand", "")[:200],
+                lot=request.POST.get("lot", "")[:100],
+                expiry_date=expiry_date,
+            )
+        else:
+            toggle_active(assay)
+    elif action == "toggle_option":
+        item = AssayOption.objects.filter(
+            pk=request.POST.get("option", "0"), assay__test_type=test_type
+        ).first()
+        if item is None:
+            raise Http404
+        toggle_active(item)
+    elif action == "toggle_kit":
+        item = TestKit.objects.filter(
+            pk=request.POST.get("kit", "0"), assay__test_type=test_type
+        ).first()
+        if item is None:
+            raise Http404
+        toggle_active(item)
+    else:
+        raise Http404
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def test_type_detail(request, test_type_id):
+    _require_system_manage()
+    test_type = TestType.objects.filter(pk=test_type_id).first()
+    if test_type is None:
+        raise Http404
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                _apply_catalog_action(request, test_type)
+        except CatalogError as problem:
+            messages.error(request, str(problem))
+        return redirect("test_type_detail", test_type_id=test_type.pk)
+    context = {
+        "test_type": test_type,
+        "assays": test_type.assays.prefetch_related("options", "kits"),
+        "kinds": Assay.Kind.choices,
+        "rules": Rule.objects.filter(category=Rule.Category.INTERPRETATION).order_by("code"),
+    }
+    return render(request, "settings/test_type_detail.html", context)
 
 
 @login_required

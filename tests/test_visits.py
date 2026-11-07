@@ -12,6 +12,7 @@ from clients.services import ClientIdentity, link_existing_client, register_clie
 from core.context import actor_context, site_scope
 from lab.models import TestType
 from visits.models import ServiceSession, Visit, VisitEvent
+from tests.lab_helpers import choice_test, collect, confirm_all_orders
 from visits.pretest import save_pretest
 from visits.services import (
     VisitError,
@@ -36,7 +37,7 @@ def reception(member, site_a):
 
 @pytest.fixture(autouse=True)
 def catalog(db):
-    return TestType.objects.create(code="fictional_test", name="การตรวจสมมติ", window_days=14)
+    return choice_test()
 
 
 @pytest.fixture
@@ -69,6 +70,10 @@ def walk(visit, *statuses):
                 kp="msm",
                 test_type_ids=[TestType.objects.get().pk],
             )
+        if status == S.WAITING_RESULT:
+            collect(visit)
+        if status == S.POSTTEST:
+            confirm_all_orders(visit)
         visit = move_visit(visit.pk, status)
     return visit
 

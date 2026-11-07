@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ test_type.name }}{% endblock %}
+{% block content %}
+<h1>{{ test_type.name }} <code>{{ test_type.code }}</code></h1>
+
+<h2>กฎแปลผล</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="set_rule">
+  <select name="rule_code" aria-label="กฎแปลผล">
+    <option value="">ไม่มีกฎแปลผล (บันทึกเฉพาะค่า)</option>
+    {% for rule in rules %}<option value="{{ rule.code }}"{% if rule.code == test_type.interpretation_rule_code %} selected{% endif %}>{{ rule.code }} {{ rule.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">บันทึก</button>
+</form>
+
+<h2>การทดสอบย่อย</h2>
+{% for assay in assays %}
+<fieldset>
+  <legend>{{ assay.name }} <code>{{ assay.code }}</code> · {{ assay.get_kind_display }}{% if assay.unit %} · {{ assay.unit }}{% endif %}{% if not assay.is_active %} (ปิดใช้งาน){% endif %}</legend>
+  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+    <button type="submit" name="action" value="toggle_assay">{% if assay.is_active %}ปิดการใช้งาน{% else %}เปิดใช้งาน{% endif %}</button></form>
+  {% if assay.kind == "choice" %}
+  <p>ตัวเลือกผล:</p>
+  <ul>{% for option in assay.options.all %}
+    <li><code>{{ option.code }}</code> {{ option.label }}{% if not option.is_active %} (ปิดใช้งาน){% endif %}
+      <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="option" value="{{ option.pk }}">
+        <button type="submit" name="action" value="toggle_option">สลับสถานะ</button></form></li>
+  {% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+    <input name="code" placeholder="รหัส เช่น reactive" aria-label="รหัสตัวเลือก">
+    <input name="label" placeholder="ข้อความ" aria-label="ข้อความตัวเลือก">
+    <button type="submit" name="action" value="add_option">เพิ่มตัวเลือก</button></form>
+  {% endif %}
+  <p>ชุดตรวจ:</p>
+  <ul>{% for kit in assay.kits.all %}
+    <li>{{ kit }}{% if not kit.is_active %} (ปิดใช้งาน){% endif %}
+      <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="kit" value="{{ kit.pk }}">
+        <button type="submit" name="action" value="toggle_kit">สลับสถานะ</button></form></li>
+  {% endfor %}</ul>
+  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+    <input name="brand" placeholder="ยี่ห้อ" aria-label="ยี่ห้อ">
+    <input name="lot" placeholder="Lot" aria-label="Lot">
+    <input name="expiry_date" type="date" aria-label="วันหมดอายุ">
+    <button type="submit" name="action" value="add_kit">เพิ่มชุดตรวจ</button></form>
+</fieldset>
+{% endfor %}
+
+<h2>เพิ่มการทดสอบย่อย</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add_assay">
+  <p><label for="id_code">รหัสตัวแปร (ใช้ในกฎแปลผล เช่น a1)</label><input id="id_code" name="code"></p>
+  <p><label for="id_name">ชื่อ</label><input id="id_name" name="name"></p>
+  <p><label for="id_kind">ชนิดผล</label><select id="id_kind" name="kind">
+    {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
+  <p><label for="id_unit">หน่วย</label><input id="id_unit" name="unit"></p>
+  <p><label for="id_min">ค่าต่ำสุดที่ยอมรับ</label><input id="id_min" name="min_value" inputmode="decimal"></p>
+  <p><label for="id_max">ค่าสูงสุดที่ยอมรับ</label><input id="id_max" name="max_value" inputmode="decimal"></p>
+  <button type="submit">เพิ่ม</button>
+</form>
+<p><a href="{% url 'test_type_list' %}">กลับไปแคตตาล็อก</a></p>
+{% endblock %}

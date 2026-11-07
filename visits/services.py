@@ -117,6 +117,16 @@ def move_visit(visit_id, target):
 
             if not ready_for_specimen(visit):
                 raise VisitError("ต้องบันทึก Pre-test และเลือกรายการตรวจอย่างน้อย 1 รายการก่อน")
+        if target == Visit.Status.WAITING_RESULT:
+            from lab.workflow import all_orders_have_specimens
+
+            if not all_orders_have_specimens(visit):
+                raise VisitError("ต้องบันทึกตัวอย่างให้ครบทุกรายการตรวจก่อน")
+        if target == Visit.Status.POSTTEST:
+            from lab.workflow import has_confirmed_result
+
+            if not has_confirmed_result(visit):
+                raise VisitError("ต้องมีผลที่ยืนยันแล้วอย่างน้อย 1 รายการก่อน Post-test")
         visit.status = target
         visit.save()
         _record_event(visit)

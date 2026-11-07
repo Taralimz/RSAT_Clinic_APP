@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <title>ใบผลตรวจ</title>
+  <style>
+    body { font-family: sans-serif; max-width: 40rem; margin: 2rem auto; position: relative; }
+    .watermark { position: fixed; top: 40%; left: 0; right: 0; text-align: center;
+      font-size: 1.6rem; color: rgba(0,0,0,.12); transform: rotate(-25deg); pointer-events: none; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #ccc; }
+  </style>
+</head>
+<body>
+  <div class="watermark">พิมพ์โดย {{ user.username }} {{ printed_at|date:"d/m/Y H:i" }}</div>
+  <h1>ใบผลตรวจ</h1>
+  <p>{{ visit.site.name }}</p>
+  <p>UIC: {{ visit.client.uic }}</p>
+  {% for result_set, diagnosis in results %}
+  <h2>{{ result_set.order.test_type.name }}</h2>
+  <p>เลขตัวอย่าง {{ result_set.order.specimen.number }} · ยืนยันผล {{ result_set.reviewed_at|date:"d/m/Y H:i" }}</p>
+  {% if diagnosis %}<p>ผลสรุป: <strong>{{ diagnosis.result }}</strong></p>{% endif %}
+  <table>
+    {% for value in result_set.values.all %}
+    <tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endfor %}
+  <p>พิมพ์โดย {{ user.username }} เมื่อ {{ printed_at|date:"d/m/Y H:i" }}</p>
+</body>
+</html>
