@@ -4,7 +4,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 
 from clients import views as client_views
-from core import admin_views
+from core import admin_views, settings_views
 from core.auth_views import (
     RsatLoginView,
     RsatPasswordChangeView,
@@ -37,6 +37,9 @@ urlpatterns = [
     path("sessions/<int:session_id>/close/", visit_views.session_close, name="session_close"),
     path("queue/", visit_views.queue_board, name="queue_board"),
     path("visits/<int:visit_id>/move/", visit_views.visit_move, name="visit_move"),
+    path("visits/<int:visit_id>/pretest/", visit_views.pretest, name="pretest"),
+    path("settings/options/", settings_views.option_list, name="option_list"),
+    path("settings/tests/", settings_views.test_type_list, name="test_type_list"),
     # Admin has its own password form, which must not sidestep the login flow above.
     path("admin/login/", RedirectView.as_view(pattern_name="login")),
     path("admin/", admin.site.urls),

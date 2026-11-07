@@ -62,6 +62,7 @@ class Visit(SiteScopedModel):
     status = models.CharField("สถานะ", max_length=20, choices=Status.choices)
     source = models.CharField("ที่มาของเคส", max_length=50)
     source_detail = models.CharField("รายละเอียดที่มา", max_length=100, blank=True)
+    kp = models.CharField("กลุ่ม KP ณ วันนั้น", max_length=50, blank=True)
 
     class Meta:
         db_table = "visit"
@@ -80,6 +81,17 @@ class Visit(SiteScopedModel):
         if self.status not in self.FLOW or self.status == self.Status.DONE:
             return None
         return self.FLOW[self.FLOW.index(self.status) + 1]
+
+
+class RiskAssessment(SiteScopedModel):
+    """Core Pre-test data. Standard risk questions will be added later."""
+
+    visit = models.OneToOneField(Visit, on_delete=models.PROTECT, related_name="risk_assessment")
+    last_risk_date = models.DateField("วันที่เสี่ยงล่าสุด", null=True, blank=True)
+    window_end_date = models.DateField("วันสิ้นสุด Window period", null=True, blank=True)
+
+    class Meta:
+        db_table = "risk_assessment"
 
 
 class VisitEvent(SiteScopedModel):

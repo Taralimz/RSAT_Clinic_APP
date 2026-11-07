@@ -10,7 +10,9 @@ from django.utils import timezone
 from clients.models import Client
 from clients.services import ClientIdentity, link_existing_client, register_client
 from core.context import actor_context, site_scope
+from lab.models import TestType
 from visits.models import ServiceSession, Visit, VisitEvent
+from visits.pretest import save_pretest
 from visits.services import (
     VisitError,
     close_session,
@@ -28,7 +30,13 @@ PERSON = ClientIdentity(
 
 @pytest.fixture
 def reception(member, site_a):
-    return member("fictional_rec", site_a, "REC")
+    """A Counselor, so one person can run the queue and record Pre-test."""
+    return member("fictional_cns", site_a, "CNS")
+
+
+@pytest.fixture(autouse=True)
+def catalog(db):
+    return TestType.objects.create(code="fictional_test", name="การตรวจสมมติ", window_days=14)
 
 
 @pytest.fixture
@@ -54,6 +62,13 @@ def visit_a(client_a, session_a):
 
 def walk(visit, *statuses):
     for status in statuses:
+        if status == S.SPECIMEN:
+            save_pretest(
+                visit.pk,
+                last_risk_date=None,
+                kp="msm",
+                test_type_ids=[TestType.objects.get().pk],
+            )
         visit = move_visit(visit.pk, status)
     return visit
 

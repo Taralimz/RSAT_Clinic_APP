@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}ตัวเลือก{% endblock %}
+{% block content %}
+<h1>ตัวเลือกในแบบฟอร์ม</h1>
+<p>ระบบบันทึกรหัส จึงแก้รหัสไม่ได้ ถ้าเลิกใช้ ให้ปิดการใช้งานแทนการลบ</p>
+<table>
+  <tr><th>กลุ่ม</th><th>รหัส</th><th>ข้อความ</th><th>สถานะ</th></tr>
+  {% for option in options %}
+  <tr>
+    <td>{{ option.get_group_display }}</td>
+    <td><code>{{ option.code }}</code></td>
+    <td>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="option" value="{{ option.pk }}">
+        <input name="label" value="{{ option.label }}" aria-label="ข้อความ" maxlength="100">
+        <button type="submit" name="action" value="rename">แก้ข้อความ</button>
+      </form>
+    </td>
+    <td>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="option" value="{{ option.pk }}">
+        <button type="submit" name="action" value="toggle">{% if option.is_active %}ปิดการใช้งาน{% else %}เปิดใช้งาน{% endif %}</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+<h2>เพิ่มตัวเลือก</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add">
+  <p><label for="id_group">กลุ่ม</label>
+    <select id="id_group" name="group">
+      {% for value, label in groups %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select></p>
+  <p><label for="id_code">รหัส (ภาษาอังกฤษ ไม่มีเว้นวรรค)</label><input id="id_code" name="code" maxlength="50"></p>
+  <p><label for="id_label">ข้อความ</label><input id="id_label" name="label" maxlength="100"></p>
+  <button type="submit">เพิ่ม</button>
+</form>
+{% endblock %}

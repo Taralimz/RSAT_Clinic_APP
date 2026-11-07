@@ -112,6 +112,11 @@ def move_visit(visit_id, target):
             raise VisitError("Visit นี้จบแล้ว")
         if target != Visit.Status.LEFT and target != visit.next_status():
             raise VisitError("เลื่อนสถานะได้ทีละขั้นตามลำดับเท่านั้น")
+        if target == Visit.Status.SPECIMEN:
+            from visits.pretest import ready_for_specimen
+
+            if not ready_for_specimen(visit):
+                raise VisitError("ต้องบันทึก Pre-test และเลือกรายการตรวจอย่างน้อย 1 รายการก่อน")
         visit.status = target
         visit.save()
         _record_event(visit)

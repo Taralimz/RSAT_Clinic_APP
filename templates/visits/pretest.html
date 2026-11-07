@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Pre-test{% endblock %}
+{% block content %}
+<h1>Pre-test: {{ visit.client.uic }}</h1>
+{% if assessment.window_end_date %}
+<p{% if in_window %} class="error"{% endif %}>วันสิ้นสุด Window period: {{ assessment.window_end_date|date:"j M Y" }}
+  {% if in_window %}(ยังอยู่ใน Window period){% endif %}</p>
+{% endif %}
+{% if editable %}
+<form method="post">
+  {% csrf_token %}
+  {{ form.as_p }}
+  <button type="submit">บันทึก Pre-test</button>
+</form>
+{% else %}
+<p>เคสนี้ผ่านขั้น Pre-test แล้ว จึงแก้ไขไม่ได้</p>
+{% endif %}
+<p><a href="{% url 'queue_board' %}">กลับไปกระดานคิว</a></p>
+{% endblock %}
