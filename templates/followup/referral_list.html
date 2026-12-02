@@ -15,7 +15,7 @@
     <td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.client.uic }}</a>{% if nickname %}<br>{{ nickname }}{% endif %}</td>
     <td>{{ referral.reason }}</td>
     <td>{{ referral.get_status_display }}</td>
-    <td>{{ referral.facility.name|default:"-" }}</td>
+    <td>{% if referral.target_module_id %}{{ referral.target_module.name }} (ภายใน){% else %}{{ referral.facility.name|default:"-" }}{% endif %}</td>
     <td>
       {% if timing.days_to_treatment is not None %}เริ่มยาใน {{ timing.days_to_treatment }} วัน
       {% elif timing.days_waiting is not None %}{{ timing.days_waiting }} วัน{% if timing.overdue %} <strong class="error">เกินเกณฑ์</strong>{% endif %}

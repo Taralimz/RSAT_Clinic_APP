@@ -119,9 +119,24 @@
 <table>
   {% for referral in profile.referrals %}
   <tr><td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.reason }}</a></td>
+    <td>{% if referral.target_module_id %}{{ referral.target_module.name }} (ภายใน){% else %}{{ referral.facility.name|default:"ภายนอก" }}{% endif %}</td>
     <td>{{ referral.get_status_display }}</td></tr>
   {% empty %}<tr><td>ไม่มีการส่งต่อ</td></tr>{% endfor %}
 </table>
+{% if profile.can_refer %}
+<form method="post" action="{% url 'client_refer' client.pk %}">
+  {% csrf_token %}
+  <p><label for="id_refer_reason">เหตุผลการส่งต่อ (ห้ามใส่ชื่อหรือเลขบัตร)</label>
+    <input id="id_refer_reason" name="reason" maxlength="200"></p>
+  <p><label for="id_destination">ปลายทาง</label>
+    <select id="id_destination" name="destination">
+      <option value="">ภายนอก ยังไม่เลือกสถานพยาบาล</option>
+      {% for facility in profile.refer_facilities %}<option value="facility:{{ facility.pk }}">ภายนอก: {{ facility.name }}</option>{% endfor %}
+      {% for module in profile.refer_modules %}<option value="module:{{ module.code }}">ภายใน: {{ module.name }}</option>{% endfor %}
+    </select></p>
+  <button type="submit">ส่งต่อ</button>
+</form>
+{% endif %}
 {% endif %}
 
 <h2>ประวัติ</h2>

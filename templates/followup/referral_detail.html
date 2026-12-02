@@ -6,10 +6,11 @@
 <ul>
   <li>เหตุผล: {{ referral.reason }}</li>
   <li>สถานะ: <strong>{{ referral.get_status_display }}</strong></li>
-  <li>แจ้งผล: {% if timing.known_on %}{{ timing.known_on|date:"j M Y" }}{% else %}ยังไม่ได้แจ้งผล{% endif %}</li>
-  {% if referral.treatment_started_on %}<li>เริ่มยา: {{ referral.treatment_started_on|date:"j M Y" }}{% if timing.days_to_treatment is not None %} ({{ timing.days_to_treatment }} วันหลังแจ้งผล){% endif %}</li>
-  {% elif timing.days_waiting is not None %}<li>ผ่านมา {{ timing.days_waiting }} วันหลังแจ้งผล{% if timing.overdue %} <strong class="error">เกินเกณฑ์ {{ threshold }} วัน</strong>{% endif %}</li>{% endif %}
-  <li>ปลายทาง: {{ referral.facility.name|default:"ยังไม่ระบุ" }}</li>
+  <li>{% if referral.diagnosis_id %}แจ้งผล{% else %}เริ่มนับจากวันส่งต่อ{% endif %}: {% if timing.known_on %}{{ timing.known_on|date:"j M Y" }}{% else %}ยังไม่ได้แจ้งผล{% endif %}</li>
+  {% if referral.treatment_started_on %}<li>เริ่มรักษา/รับบริการ: {{ referral.treatment_started_on|date:"j M Y" }}{% if timing.days_to_treatment is not None %} ({{ timing.days_to_treatment }} วัน){% endif %}</li>
+  {% elif timing.days_waiting is not None %}<li>ผ่านมา {{ timing.days_waiting }} วัน{% if timing.overdue %} <strong class="error">เกินเกณฑ์ {{ threshold }} วัน</strong>{% endif %}</li>{% endif %}
+  {% if referral.is_internal %}<li>ปลายทาง: บริการ{{ referral.target_module.name }} (ภายใน ปิดเองเมื่อเริ่มบริการ)</li>
+  {% else %}<li>ปลายทาง: {{ referral.facility.name|default:"ยังไม่ระบุ" }}</li>{% endif %}
   <li>สิทธิการรักษา: {{ right_label|default:"ยังไม่ระบุ" }}</li>
 </ul>
 
@@ -20,7 +21,7 @@
   <input type="hidden" name="action" value="status">
   <p><label for="id_status">สถานะใหม่</label>
     <select id="id_status" name="status">{% for value, label in next_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
-  <p><label for="id_event_date">วันที่ (ว่างไว้ = วันนี้ ต้องระบุเมื่อเริ่มยา)</label><input id="id_event_date" type="date" name="event_date"></p>
+  <p><label for="id_event_date">วันที่ (ว่างไว้ = วันนี้ ต้องระบุเมื่อเริ่มรักษา)</label><input id="id_event_date" type="date" name="event_date"></p>
   <p><label for="id_note">หมายเหตุ (ต้องระบุเมื่อหายจากการติดตามหรือปฏิเสธ ห้ามใส่ชื่อหรือเลขบัตร)</label><textarea id="id_note" name="note" maxlength="1000"></textarea></p>
   <button type="submit">บันทึกสถานะ</button>
 </form>
@@ -40,10 +41,12 @@
 <form method="post">
   {% csrf_token %}
   <input type="hidden" name="action" value="details">
+  {% if not referral.is_internal %}
   <p><label for="id_facility">สถานพยาบาลปลายทาง</label>
     <select id="id_facility" name="facility"><option value="">ยังไม่ระบุ</option>
       {% for facility in facilities %}<option value="{{ facility.pk }}"{% if facility.pk == referral.facility_id %} selected{% endif %}>{{ facility.name }}</option>{% endfor %}
     </select></p>
+  {% endif %}
   <p><label for="id_response">ผลตอบกลับจากปลายทาง (ห้ามใส่ชื่อหรือเลขบัตร)</label><textarea id="id_response" name="destination_response" maxlength="2000">{{ referral.destination_response }}</textarea></p>
   <button type="submit">บันทึก</button>
 </form>

@@ -20,10 +20,17 @@ from clients.services import (
 )
 from core.context import site_scope
 from core.models import ChoiceOption
-from core.modules import Alert, TimelineItem, get_spec, usable_modules, viewable_modules
-from core.permissions import Perm, site_levels
+from core.modules import (
+    Alert,
+    TimelineItem,
+    available_modules,
+    get_spec,
+    usable_modules,
+    viewable_modules,
+)
+from core.permissions import FULL, Perm, site_levels
 from followup import linkage
-from followup.models import Appointment
+from followup.models import Appointment, ReferralFacility
 from visits.models import ServiceEpisode, ServiceRecord, Visit
 
 TIMELINE_LIMIT = 50
@@ -53,6 +60,9 @@ class Profile:
     identifiers: list = field(default_factory=list)  # [(code, label, recorded)]
     can_edit_insurance: bool = False
     can_edit_identifiers: bool = False
+    can_refer: bool = False
+    refer_facilities: list = field(default_factory=list)
+    refer_modules: list = field(default_factory=list)
 
 
 def _start_of(day):
@@ -200,10 +210,16 @@ def _referrals(profile, client, site):
     referrals = list(
         linkage.referrals_for_actor()
         .filter(client=client, site=site)
-        .select_related("diagnosis", "facility")
+        .select_related("diagnosis", "facility", "target_module")
         .order_by("-created_at")
     )
     profile.referrals = referrals
+    if site_levels(Perm.LINKAGE_MANAGE).get(site.pk) == FULL:
+        profile.can_refer = True
+        profile.refer_facilities = list(
+            ReferralFacility.objects.filter(site=site, is_active=True).order_by("name")
+        )
+        profile.refer_modules = list(available_modules(site.pk).order_by("sort_order", "pk"))
     threshold = linkage.alert_days()
     for referral in referrals:
         url = reverse("referral_detail", args=[referral.pk])

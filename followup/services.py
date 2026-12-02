@@ -46,6 +46,7 @@ def create_follow_ups(diagnosis):
                 client_id=visit.client_id,
                 visit=visit,
                 diagnosis=diagnosis,
+                source_service_record_id=diagnosis.order.service_record_id,
                 reason=f"{rule.test_type.name}: {diagnosis.result}"[:200],
             )
             continue

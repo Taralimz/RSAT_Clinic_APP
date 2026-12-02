@@ -7,7 +7,10 @@ class FollowupConfig(AppConfig):
 
     def ready(self):
         from core.events import subscribe
+        from followup.linkage import on_service_started
         from followup.services import on_first_notification
 
         # Published by a testing module the first time a result's notification is recorded.
         subscribe("testing.first_notification", on_first_notification)
+        # Internal referrals close when the target module starts a service (D82).
+        subscribe("service_record.started", on_service_started)

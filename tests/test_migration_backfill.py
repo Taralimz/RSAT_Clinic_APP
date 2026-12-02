@@ -163,3 +163,33 @@ def test_r4a_copies_latest_referral_insurance_right_to_client():
         assert clients.get(pk=without.pk).insurance_right == ""
     finally:
         migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db
+def test_r4b_links_old_referrals_to_their_visit_service_record():
+    try:
+        targets = [
+            ("followup", "0007_referral_source_service_record_and_more"),
+            ("visits", "0010_move_testing_steps_to_service_records"),
+        ]
+        apps = migrate(targets)
+        site = apps.get_model("core", "Site").objects.create(code="MB", name="สมมติ", status="active")
+        client = apps.get_model("clients", "Client").objects.create(site=site, uic="FICTIONR4B")
+        session = apps.get_model("visits", "ServiceSession").objects.create(site=site, kind="fixed")
+        visit = apps.get_model("visits", "Visit").objects.create(
+            site=site, client=client, session=session, status="done", source="walk_in"
+        )
+        module = apps.get_model("core", "ServiceModule").objects.get(code="testing")
+        record = apps.get_model("visits", "ServiceRecord").objects.create(
+            site=site, encounter=visit, client=client, module=module, status="completed"
+        )
+        referral_model = apps.get_model("followup", "Referral")
+        with_visit = referral_model.objects.create(site=site, client=client, visit=visit, reason="สมมติ")
+        without = referral_model.objects.create(site=site, client=client, reason="สมมติ")
+
+        apps = migrate([("followup", "0008_backfill_referral_source"), targets[1]])
+        referrals = apps.get_model("followup", "Referral").objects
+        assert referrals.get(pk=with_visit.pk).source_service_record_id == record.pk
+        assert referrals.get(pk=without.pk).source_service_record_id is None
+    finally:
+        migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())

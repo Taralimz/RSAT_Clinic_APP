@@ -40,6 +40,7 @@ urlpatterns = [
         client360_views.client_add_service,
         name="client_add_service",
     ),
+    path("clients/<int:client_id>/referrals/", client360_views.client_refer, name="client_refer"),
     path("clients/<int:client_id>/reveal/", client_views.client_reveal, name="client_reveal"),
     path(
         "clients/<int:client_id>/identifier/",

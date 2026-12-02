@@ -10,6 +10,7 @@ from clients.services import can_reveal_pii
 from core.current_site import site_required
 from core.modules import available_modules
 from core.permissions import FULL, Perm, site_levels
+from followup import linkage
 from visits.encounter import add_service
 from visits.models import Visit
 from visits.services import VisitError, open_sessions
@@ -56,3 +57,31 @@ def client_add_service(request, client_id):
         except PermissionDenied:
             messages.error(request, "ไม่มีสิทธิ์เพิ่มบริการนี้ หรือสาขานี้ไม่ได้เปิดบริการนี้")
     return redirect("client_detail", client_id=client_id)
+
+
+@site_required
+@require_POST
+def client_refer(request, client_id):
+    """Refer from the profile: outside to a facility, or inside to another module (D82)."""
+    destination = request.POST.get("destination", "")
+    facility_id, module_code = None, ""
+    if destination.startswith("facility:") and destination[9:].isdigit():
+        facility_id = int(destination[9:])
+    elif destination.startswith("module:"):
+        module_code = destination[7:]
+    elif destination:
+        raise Http404
+    try:
+        referral = linkage.create_referral(
+            client_id,
+            request.site,
+            reason=request.POST.get("reason", ""),
+            facility_id=facility_id,
+            target_module_code=module_code,
+        )
+    except PermissionDenied:
+        raise Http404 from None
+    except linkage.FollowUpError as problem:
+        messages.error(request, str(problem))
+        return redirect("client_detail", client_id=client_id)
+    return redirect("referral_detail", referral_id=referral.pk)

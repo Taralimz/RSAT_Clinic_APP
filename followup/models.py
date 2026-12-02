@@ -1,5 +1,6 @@
 """Post-test notification, follow-up configuration, referrals, appointments, treatment."""
 from django.db import models
+from django.db.models import Q
 
 from core.base import AuditedModel, SiteScopedModel
 
@@ -64,18 +65,43 @@ class LinkageSetting(AuditedModel):
 
 
 class Referral(SiteScopedModel):
-    """Referral and linkage, from result known to treatment started."""
+    """Referral and linkage (R4b, D82).
+
+    External: to a facility outside the clinic, tracked to treatment started.
+    Internal: to another service module at the same site; it closes by itself when
+    that module starts a service for the client. A referral has a facility or a
+    target module, never both.
+    """
 
     class Status(models.TextChoices):
         PENDING = "pending", "รอส่งต่อ"
         SENT = "sent", "ส่งแล้ว"
         ARRIVED = "arrived", "ถึงปลายทาง"
-        TREATMENT_STARTED = "treatment_started", "เริ่มยาต้าน"
+        TREATMENT_STARTED = "treatment_started", "เริ่มรักษา/รับบริการแล้ว"
         LOST = "lost", "หายจากการติดตาม"
         REFUSED = "refused", "ปฏิเสธ"
 
     client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="referrals")
-    visit = models.ForeignKey("visits.Visit", on_delete=models.PROTECT, related_name="referrals")
+    # The encounter the referral came from. Empty for referrals made from the profile.
+    visit = models.ForeignKey(
+        "visits.Visit", null=True, blank=True, on_delete=models.PROTECT, related_name="referrals"
+    )
+    source_service_record = models.ForeignKey(
+        "visits.ServiceRecord",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="referrals_out",
+        verbose_name="บริการต้นทาง",
+    )
+    target_module = models.ForeignKey(
+        "core.ServiceModule",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="บริการปลายทางภายใน",
+    )
     diagnosis = models.ForeignKey(
         "lab.Diagnosis", null=True, blank=True, on_delete=models.PROTECT, related_name="referrals"
     )
@@ -91,11 +117,21 @@ class Referral(SiteScopedModel):
         related_name="referrals",
         verbose_name="สถานพยาบาลปลายทาง",
     )
-    treatment_started_on = models.DateField("วันเริ่มยา", null=True, blank=True)
+    treatment_started_on = models.DateField("วันเริ่มรักษา/รับบริการ", null=True, blank=True)
     destination_response = models.TextField("ผลตอบกลับจากปลายทาง", blank=True)
 
     class Meta:
         db_table = "referral"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(facility__isnull=True) | Q(target_module__isnull=True),
+                name="referral_external_or_internal",
+            )
+        ]
+
+    @property
+    def is_internal(self):
+        return self.target_module_id is not None
 
 
 class ReferralEvent(SiteScopedModel):

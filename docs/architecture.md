@@ -245,13 +245,13 @@ api/             REST v1
 | ระยะ | งาน | ผลต่อของที่มีอยู่ |
 | --- | --- | --- |
 | **R0** | อนุมัติเอกสารนี้ และอัปเดต CLAUDE.md กับ design.md ให้ขอบเขตเป็น Community Health Service Platform | — |
-| | **สถานะ (2 ธ.ค. 2026):** R0–R3 และ R4a เสร็จแล้ว ถัดไปคือ R4b | |
+| | **สถานะ (2 ธ.ค. 2026):** R0–R3, R4a และ R4b เสร็จแล้ว ถัดไปคือ R4c | |
 | **R1 แกน** | `service_module`, `site_service_module`, `service_record`, `service_episode`, `core/modules.py`, `core/events.py`, เทสต์กฎ import | เพิ่มตาราง ไม่แก้ของเดิม |
 | **R2a ย้าย Testing** | Module `modules/testing` (Pre-test, การแจ้งผล, หน้า Pre/Post-test) เพิ่ม `service_record` ใน `lab_order` และ `risk_assessment` พร้อม backfill งานต่อ M5 สร้างผ่าน event `testing.first_notification` การปิด Encounter ถาม Module ผ่าน hook `before_close` | เสร็จแล้ว เทสต์เดิมผ่านทั้งหมด |
 | **R2b คิวทั่วไป** | เปลี่ยนสถานะ Encounter เป็นสถานะทั่วไป (รอ, กำลังรับบริการ, เสร็จ, ออกก่อน) และย้ายขั้น Pre-test → เจาะเลือด → รอผล → Post-test ไปเป็นขั้นของ service record `testing` ปรับกระดานคิวและงาน Lab ย้ายตาราง `result_notification` ไปอยู่ใน Module | เสร็จแล้ว กระดานคิวแบ่งคอลัมน์ตามขั้นของแต่ละ Module (D73) ข้อมูลเดิมแปลงด้วย visits 0010 ซึ่งย้อนกลับได้ |
 | **R3 Client 360** | หน้าโปรไฟล์, Timeline, Add Service, ช่องทาง service-centric | เสร็จแล้ว (D76–D79) แทนหน้า `client_detail` เดิม |
 | **R4a ตัวระบุและสิทธิ** | `client_identifier` (HN รายสาขา, เข้ารหัส), สิทธิการรักษาย้ายไปไว้ที่ client | เสร็จแล้ว (D80, D81) |
-| **R4b ส่งต่อทั่วไป** | ส่งต่อภายนอกและภายใน (ไป Module อื่น) ผูกกับ service record ต้นทาง ปิดอัตโนมัติเมื่อปลายทางเริ่มบริการ | ปรับ M6 |
+| **R4b ส่งต่อทั่วไป** | ส่งต่อภายนอกและภายใน (ไป Module อื่น) ผูกกับ service record ต้นทาง ปิดอัตโนมัติเมื่อปลายทางเริ่มบริการ | เสร็จแล้ว (D82) |
 | **R4c นัดหมาย (M7)** | นัดผูก Module/Episode, รายการงานประจำวัน, บันทึกการติดตาม | — |
 | **R5 รายงาน** | M8 บน view ที่นับคน, ครั้ง, รายการ และ episode | — |
 | **R6 Module ใหม่** | Module ต่อเนื่องตัวแรก (เสนอ PrEP) เพื่อพิสูจน์ว่า episode, ส่งต่อภายใน และ cascade ทำงาน | — |

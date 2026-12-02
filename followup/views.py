@@ -37,7 +37,7 @@ def referral_list(request):
     referrals = list(
         linkage.referrals_for_actor()
         .filter(site=request.site)
-        .select_related("client", "diagnosis", "facility")
+        .select_related("client", "diagnosis", "facility", "target_module")
         .order_by("-pk")[:500]
     )
     threshold = linkage.alert_days()
@@ -114,7 +114,7 @@ def referral_detail(request, referral_id):
     referral = (
         linkage.referrals_for_actor()
         .filter(pk=referral_id, site=request.site)
-        .select_related("client", "diagnosis__test_type", "facility", "visit")
+        .select_related("client", "diagnosis__test_type", "facility", "visit", "target_module")
         .first()
     )
     if referral is None:
@@ -134,7 +134,8 @@ def referral_detail(request, referral_id):
         "threshold": linkage.alert_days(),
         "events": referral.events.select_related("created_by"),
         "next_statuses": [
-            (s, Referral.Status(s).label) for s in linkage.allowed_next(referral.status)
+            (s, Referral.Status(s).label)
+            for s in linkage.allowed_next(referral.status, referral.is_internal)
         ],
         "closed": referral.status in linkage.CLOSED,
         "facilities": ReferralFacility.objects.filter(site=request.site, is_active=True),
