@@ -43,7 +43,7 @@
         <div class="form-row">
           <p><label for="id_session">รอบบริการ</label>
             <select id="id_session" name="session">
-              {% for session in sessions %}<option value="{{ session.pk }}">{{ session }}</option>{% endfor %}
+              {% for session in sessions %}<option value="{{ session.pk }}"{% if default_session and default_session.pk == session.pk %} selected{% endif %}>{{ session.point_name }}</option>{% endfor %}
             </select></p>
           <p><label for="id_module">บริการแรก</label>
             <select id="id_module" name="module">

@@ -9,6 +9,12 @@
     {% if nav.register %}<a class="btn" href="{% url 'client_new' %}">+ ลงทะเบียน</a>{% endif %}</div>
 </div>
 {% include "visits/_stale_banner.html" %}
+{% if points|length > 1 or carried_over and points %}
+<nav class="point-tabs" aria-label="จุดบริการ">
+  <a href="?point=all"{% if not point %} aria-current="page"{% endif %}>ทุกจุด</a>
+  {% for p in points %}<a href="?point={{ p.session.pk }}"{% if point and point.pk == p.session.pk %} aria-current="page"{% endif %}>{{ p.session.point_name }} <span class="count">{{ p.unfinished }}</span>{% if p.mine %} <small>(ฉันประจำ)</small>{% endif %}</a>{% endfor %}
+</nav>
+{% endif %}
 <div class="board">
   {% for column in columns %}
   <section class="column" aria-labelledby="col-{{ forloop.counter }}">

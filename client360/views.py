@@ -15,6 +15,7 @@ from core.permissions import FULL, Perm, site_levels
 from followup import appointments, linkage
 from visits.encounter import add_service
 from visits.models import Visit
+from visits.points import current_point
 from visits.services import VisitError, open_sessions
 from visits.views import visit_sources
 
@@ -30,6 +31,7 @@ def client_profile(request, client_id):
         context.update(
             can_start_visit=True,
             sessions=open_sessions(request.site),
+            default_session=current_point(request, request.site),
             sources=visit_sources(),
             first_services=available_modules(request.site.pk).order_by("sort_order", "pk"),
         )

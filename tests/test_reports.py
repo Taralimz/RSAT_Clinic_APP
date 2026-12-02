@@ -27,7 +27,7 @@ from tests.test_followup import (  # noqa: F401  (pytest fixtures)
     ruled_test,
 )
 from visits.models import ServiceSession
-from visits.services import open_session, start_visit
+from visits.services import open_session, open_sessions, start_visit
 
 PEOPLE = [
     ClientIdentity(first_name="กมล", last_name="รักดี", birth_date=date(2000, 3, 5), sex_at_birth="male"),
@@ -55,7 +55,9 @@ def person_tested(site, counselor, test_type, identity, raw, kp="msm", notify=Tr
     """One fictional person tested, confirmed and (by default) told the result."""
     with as_user(counselor, site):
         client = register_client(identity, site)
-        visit = start_visit(client.pk, open_session(site, ServiceSession.Kind.FIXED), "walk_in")
+        clinic = open_sessions(site).filter(kind=ServiceSession.Kind.FIXED).first()
+        clinic = clinic or open_session(site, ServiceSession.Kind.FIXED)
+        visit = start_visit(client.pk, clinic, "walk_in")
         to_step(visit, "pretest")
         save_pretest(visit.pk, last_risk_date=None, kp=kp, test_type_ids=[test_type.pk])
         to_step(visit, "specimen")

@@ -13,6 +13,7 @@ urlpatterns = [
     path("clients/<int:client_id>/", views.client_profile, name="api_client_profile"),
     path("clients/<int:client_id>/visits/", views.client_start_visit, name="api_client_start_visit"),
     path("clients/<int:client_id>/services/", views.client_add_service, name="api_client_add_service"),
+    path("queue/point/", views.queue_point, name="queue_point"),
     path("queue/", views.queue_board, name="api_queue"),
     path("visits/<int:visit_id>/services/", views.visit_start_service, name="api_visit_start_service"),
     path("visits/<int:visit_id>/move/", views.visit_move, name="api_visit_move"),

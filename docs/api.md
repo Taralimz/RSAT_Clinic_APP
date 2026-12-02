@@ -32,10 +32,11 @@
 | GET | `options/?group=kp` | ตัวเลือกที่ใช้งานอยู่ของกลุ่ม |
 | GET | `clients/?q=` | ค้นหาด้วย UIC (ต้นคำ) หรือ HN ของสาขา แบ่งหน้า 50 รายการ |
 | POST | `clients/` | ลงทะเบียน ใช้ฟิลด์เดียวกับฟอร์มเว็บ ถ้าพบเคสที่อาจซ้ำตอบ 409 แล้วส่งใหม่พร้อม `confirm_distinct: true` และ `distinct: [ids]` หรือ `same_client: id` |
-| GET | `clients/{id}/` | โปรไฟล์ Client 360 ของสาขาปัจจุบัน |
+| GET | `clients/{id}/` | โปรไฟล์ Client 360 ของสาขาปัจจุบัน (`start_visit.default_session` คือจุดของผู้ใช้) |
 | POST | `clients/{id}/visits/` | เริ่ม Visit `{"session", "source", "source_detail", "module"}` |
 | POST | `clients/{id}/services/` | เพิ่มบริการใน Visit ที่ยังไม่จบ `{"module"}` (สิทธิ์ของ Module) |
-| GET | `queue/` | กระดานคิว คอลัมน์และรายการ รวมรอบที่ค้างจากวันก่อน |
+| GET | `queue/?point=` | กระดานคิวของจุดบริการ (D94) `point` เป็น id รอบหรือ `all` ถ้าไม่ส่งใช้จุดที่เลือกไว้หรือจุดที่ประจำอยู่ ตอบ `point`, `points` (จุดที่เปิดวันนี้ จำนวนคิว เจ้าหน้าที่ และ `mine`), `carried_over`, คอลัมน์และรายการ |
+| POST | `queue/point/` | จำจุดที่ทำงานอยู่ `{"point": id|"all"}` เก็บใน session ฝั่งเซิร์ฟเวอร์ |
 | POST | `visits/{id}/services/` | เริ่มบริการจากคิว `{"module"}` |
 | POST | `visits/{id}/move/` | จบ Visit หรือออกก่อน `{"to": "done"|"left", "pending_results_note"}` |
 | POST | `service-records/{id}/step/` | เลื่อนขั้นบริการ `{"to": step}` |

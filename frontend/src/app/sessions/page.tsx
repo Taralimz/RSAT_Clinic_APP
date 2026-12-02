@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarCheck2, MapPin, UserMinus, UserPlus } from "lucide-react";
+import { CalendarCheck2, ClipboardList, MapPin, UserMinus, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import useSWR from "swr";
 
@@ -15,14 +16,17 @@ export default function SessionsPage() {
   const { data, mutate } = useSWR<Sessions>("sessions/", fetcher);
   const me = useSWR<Me>("me/", fetcher).data;
   const confirm = useConfirm();
+  const router = useRouter();
   const { run, busy } = useAction();
+  const workAt = (id: number) =>
+    run("point", () => post("queue/point/", { point: id }), "").then((ok) => ok !== undefined && router.push("/queue"));
   const act = (key: string, path: string, body: object, done: string) =>
     run(key, () => post(path, body), done).then(() => mutate());
 
   if (!data) return <Loading />;
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="รอบบริการวันนี้" subtitle={`${thdate(new Date(), "long")} · เปิดรอบก่อนเริ่ม Visit และปิดรอบเมื่อจบวัน`} />
+      <PageHeader title="รอบบริการวันนี้" subtitle={`${thdate(new Date(), "long")} · เปิดได้หลายจุดพร้อมกัน แต่ละจุดมีคิวและเจ้าหน้าที่ของตัวเอง`} />
       {data.stale_sessions.length > 0 && (
         <Alert tone="error" title="ยังไม่ได้ปิดรอบของวันก่อน"
           action={<LinkButton href={`/sessions/${data.stale_sessions[0].id}`} variant="danger" size="sm">ตรวจและปิดรอบ</LinkButton>}>
@@ -42,6 +46,9 @@ export default function SessionsPage() {
                 title={<>{s.kind === "mobile" ? "Mobile" : "ประจำที่"}{s.location_name && <span className="flex items-center gap-1 text-sm font-normal text-slate-500"><MapPin className="size-3.5" />{s.location_name}</span>}</>}
                 actions={<>
                   <Badge tone="ok" label={`เปิด ${thdate(s.opened_at, "time")} น.`} />
+                  <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => workAt(s.id)}>
+                    <ClipboardList className="size-4" />คิวจุดนี้ ({s.unfinished})
+                  </Button>
                   <LinkButton href={`/sessions/${s.id}`} size="sm" variant="danger">ปิดรอบ</LinkButton>
                 </>}>
                 <h3 className="mb-2 text-sm font-semibold text-slate-600">เจ้าหน้าที่ประจำรอบ ({s.staff.length})</h3>
@@ -99,9 +106,10 @@ function OpenSession({ data, me, busy, onOpen }: { data: Sessions; me?: Me; busy
   const [staff, setStaff] = useState<number[]>(mine ? [mine] : []);
   const toggle = (id: number) => setStaff(staff.includes(id) ? staff.filter((s) => s !== id) : [...staff, id]);
   const mobile = kind === "mobile";
+  const hasFixed = data.sessions.some((s) => s.kind === "fixed" && !s.location_name);
 
   return (
-    <Card title="เปิดรอบใหม่" className="lg:sticky lg:top-24">
+    <Card title={data.sessions.length ? "เปิดอีกจุด" : "เปิดรอบใหม่"} className="lg:sticky lg:top-24">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onOpen({ kind, location_name: place, latitude: lat, longitude: lng, staff }); }}>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="ประเภทรอบ">
           {data.kinds.map((k) => (
@@ -111,6 +119,11 @@ function OpenSession({ data, me, busy, onOpen }: { data: Sessions; me?: Me; busy
             </button>
           ))}
         </div>
+        {!mobile && (
+          <Field label="ชื่อจุด" hint={hasFixed ? "มีจุดประจำที่เปิดอยู่แล้ว ตั้งชื่อให้ต่างกัน" : "ไม่บังคับ ใช้เมื่อเปิดหลายจุดในคลินิก"}>
+            <input className={inputClass} value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} placeholder="เช่น ห้องตรวจ 2" />
+          </Field>
+        )}
         {mobile && (
           <>
             <Field label="สถานที่" required><input className={inputClass} value={place} maxLength={200} onChange={(e) => setPlace(e.target.value)} placeholder="เช่น ตลาด, สถานศึกษา" /></Field>
@@ -131,8 +144,8 @@ function OpenSession({ data, me, busy, onOpen }: { data: Sessions; me?: Me; busy
             ))}
           </div>
         </fieldset>
-        <Button type="submit" size="lg" disabled={busy || (mobile && !place.trim())} className="w-full">
-          <CalendarCheck2 className="size-4" />เปิดรอบ{mobile ? " Mobile" : "วันนี้"}
+        <Button type="submit" size="lg" disabled={busy || ((mobile || hasFixed) && !place.trim())} className="w-full">
+          <CalendarCheck2 className="size-4" />เปิดรอบ{mobile ? " Mobile" : data.sessions.length ? "จุดใหม่" : "วันนี้"}
         </Button>
       </form>
     </Card>

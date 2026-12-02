@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Optional
 
 from django.db import IntegrityError, transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -65,6 +65,11 @@ def open_session(site, kind, location_name="", latitude=None, longitude=None, st
         raise VisitError(f"ยังไม่ได้ปิดรอบ {stale} ปิดรอบของวันก่อนก่อนเปิดรอบวันนี้")
     if kind == ServiceSession.Kind.MOBILE and not location_name.strip():
         raise VisitError("รอบ Mobile ต้องระบุสถานที่")
+    if open_sessions(site).filter(
+        kind=kind, location_name__iexact=location_name.strip()
+    ).exists():
+        # Several points may run at once (D94), but each must be told apart.
+        raise VisitError("มีจุดบริการชื่อนี้เปิดอยู่แล้ววันนี้ ตั้งชื่อสถานที่ให้ต่างกัน")
     if (latitude is None) != (longitude is None):
         raise VisitError("กรอกละติจูดและลองจิจูดให้ครบทั้งคู่")
     if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
@@ -294,16 +299,84 @@ def _close_service_records(visit, target):
             )
 
 
-def queue(site):
+ALL_POINTS = "all"
+
+
+@dataclass(frozen=True)
+class ServicePoint:
+    """One round open today at the site, as a place staff work at (D94)."""
+
+    session: ServiceSession
+    unfinished: int
+    on_duty: int
+    mine: bool
+
+
+def service_points(site, user_id):
+    """Today's open rounds with their queue size and staff on duty."""
+    require_site_permission(Perm.QUEUE_MANAGE, site.pk)
+    points = []
+    for session in open_sessions(site).order_by("kind", "pk"):
+        duties = session.staff_on_duty.filter(ended_at__isnull=True)
+        points.append(ServicePoint(
+            session=session,
+            unfinished=_point_visits(site, session).count(),
+            on_duty=duties.count(),
+            mine=duties.filter(user_id=user_id).exists(),
+        ))
+    return points
+
+
+def carried_over_count(site):
+    """Unfinished visits whose round is already closed, such as those waiting for results."""
+    return _unfinished(site).filter(session__closed_at__isnull=False).count()
+
+
+def resolve_point(site, user_id, chosen=None):
+    """The round whose queue this user sees, or None for every point.
+
+    The user's own choice wins while that round is still open today; otherwise the
+    round they are on duty at; otherwise all points. This only narrows what is shown:
+    access is still the site permission checked in queue().
+    """
+    rounds = open_sessions(site)
+    if chosen == ALL_POINTS:
+        return None
+    if chosen not in (None, ""):
+        picked = rounds.filter(pk=chosen).first() if str(chosen).isdigit() else None
+        if picked is not None:
+            return picked
+    return rounds.filter(
+        staff_on_duty__user_id=user_id, staff_on_duty__ended_at__isnull=True,
+        staff_on_duty__deleted_at__isnull=True,
+    ).order_by("-pk").first()
+
+
+def _unfinished(site):
+    return Visit.objects.filter(site=site).exclude(status__in=Visit.FINISHED)
+
+
+def _point_visits(site, session):
+    """Visits shown at one point. Cases left over from closed rounds (waiting for
+    results) go to the fixed clinic, where results are given out (D94)."""
+    visits = _unfinished(site)
+    if session.kind == ServiceSession.Kind.FIXED:
+        return visits.filter(Q(session=session) | Q(session__closed_at__isnull=False))
+    return visits.filter(session=session)
+
+
+def queue(site, point=None):
     """Board columns for unfinished visits, including those waiting for results.
 
     First the clients waiting to be sent to a service, then one column per step of
     each module the site offers, then visits whose services are all finished.
+    With a point (a round of this site), only that point's visits (D94).
     """
     require_site_permission(Perm.QUEUE_MANAGE, site.pk)
+    if point is not None and point.site_id != site.pk:
+        raise VisitError("จุดบริการนี้ไม่ใช่ของสาขานี้")
     visits = list(
-        Visit.objects.filter(site=site)
-        .exclude(status__in=Visit.FINISHED)
+        (_point_visits(site, point) if point is not None else _unfinished(site))
         .annotate(entered_at=Max("events__at"))
         .select_related("client", "session")
         .order_by("entered_at")

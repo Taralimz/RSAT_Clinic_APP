@@ -24,7 +24,11 @@ export type QueueEntry = {
   link: { label: string; url: string } | null; can_finish: boolean;
 };
 export type QueueColumn = { key: string; title: string; group: string; entries: QueueEntry[] };
+export type ServicePoint = { id: number; label: string; kind: string; unfinished: number; on_duty: number; mine: boolean; opened_at: string };
 export type Queue = {
+  point: number | null;
+  points: ServicePoint[];
+  carried_over: number;
   stale_sessions: { id: number; label: string }[];
   modules: Module[];
   columns: QueueColumn[];
@@ -53,12 +57,12 @@ export type Profile = {
   appointments: ({ id: number; due_date: string; type: string; module: string } & Status)[] | null;
   referrals: ({ id: number; reason: string; destination: string } & Status)[] | null;
   can_refer: boolean;
-  start_visit: { sessions: { id: number; label: string }[]; sources: Option[]; modules: Module[] } | null;
+  start_visit: { sessions: { id: number; label: string }[]; default_session: number | null; sources: Option[]; modules: Module[] } | null;
 };
 
 export type Duty = { user: number; username: string; started_at: string; ended_at: string | null };
 export type Sessions = {
-  sessions: { id: number; label: string; kind: string; location_name: string; opened_at: string; staff: Duty[] }[];
+  sessions: { id: number; label: string; kind: string; location_name: string; opened_at: string; unfinished: number; staff: Duty[] }[];
   stale_sessions: { id: number; label: string }[];
   kinds: Option[];
   staff_candidates: { id: number; username: string }[];

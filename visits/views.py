@@ -13,8 +13,10 @@ from core.permissions import Perm, require_site_permission
 from core.modules import available_modules
 from visits.encounter import module_worklist, move_step, start_service
 from visits.models import ServiceRecord, ServiceSession, Visit
+from visits.points import current_point, remember_point
 from visits.services import (
     VisitError,
+    carried_over_count,
     add_duty,
     close_session,
     duty_candidates,
@@ -23,6 +25,7 @@ from visits.services import (
     open_session,
     open_sessions,
     queue,
+    service_points,
     session_summary,
     stale_sessions,
     start_visit,
@@ -110,9 +113,19 @@ def session_close(request, session_id):
 
 @site_required
 def queue_board(request):
+    site = request.site
+    if "point" in request.GET:
+        # Choosing a point is remembered for this user (D94), then the board reloads.
+        if not remember_point(request, site, request.GET["point"]):
+            messages.error(request, "เลือกจุดบริการที่เปิดอยู่ของวันนี้")
+        return redirect("queue_board")
+    point = current_point(request, site)
     context = {
-        "stale": stale_sessions(request.site),
-        "columns": queue(request.site),
+        "point": point,
+        "points": service_points(site, request.user.pk),
+        "carried_over": carried_over_count(site),
+        "stale": stale_sessions(site),
+        "columns": queue(site, point),
         "modules": available_modules(request.site.pk).order_by("sort_order", "pk"),
     }
     return render(request, "visits/queue.html", context)

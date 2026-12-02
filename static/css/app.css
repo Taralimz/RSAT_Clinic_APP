@@ -255,3 +255,9 @@ dl.details dd { margin: 0; font-weight: 500; }
   main { padding: 0; max-width: none; }
   .card { box-shadow: none; border: 0; }
 }
+
+/* Service point switcher on the queue board (D94) */
+.point-tabs { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1rem; }
+.point-tabs a { padding: .4rem .8rem; border: 1px solid var(--border, #d0d5dd); border-radius: 999px; text-decoration: none; color: inherit; background: #fff; }
+.point-tabs a[aria-current="page"] { background: var(--primary, #4338ca); border-color: var(--primary, #4338ca); color: #fff; }
+.point-tabs .count { font-weight: 600; }

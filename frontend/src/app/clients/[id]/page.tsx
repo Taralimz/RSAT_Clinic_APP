@@ -197,7 +197,7 @@ export default function ClientProfilePage() {
 
 function StartVisit({ profile, busy, onStart }: { profile: Profile; busy: boolean; onStart: (body: object) => void }) {
   const sv = profile.start_visit!;
-  const [session, setSession] = useState(String(sv.sessions[0]?.id ?? ""));
+  const [session, setSession] = useState(String(sv.default_session ?? sv.sessions[0]?.id ?? ""));
   const [source, setSource] = useState(sv.sources[0]?.code ?? "");
   const [detail, setDetail] = useState("");
   const [module, setModule] = useState(sv.modules[0]?.code ?? "");
@@ -225,7 +225,7 @@ function StartVisit({ profile, busy, onStart }: { profile: Profile; busy: boolea
           </select>
         </Field>
         {sv.sessions.length > 1 && (
-          <Field label="รอบบริการ" required>
+          <Field label="จุดบริการ" required>
             <select className={inputClass} value={session} onChange={(e) => setSession(e.target.value)}>
               {sv.sessions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>

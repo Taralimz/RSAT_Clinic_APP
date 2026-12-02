@@ -27,8 +27,13 @@ class ServiceSession(SiteScopedModel):
         db_table = "service_session"
 
     def __str__(self):
+        return f"{self.service_date} {self.point_name}"
+
+    @property
+    def point_name(self):
+        """The service point without the date, such as "Mobile ตลาด A" (D94)."""
         place = f" {self.location_name}" if self.location_name else ""
-        return f"{self.service_date} {self.get_kind_display()}{place}"
+        return f"{self.get_kind_display()}{place}"
 
     @property
     def is_open(self):

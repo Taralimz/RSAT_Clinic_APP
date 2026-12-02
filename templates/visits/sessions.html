@@ -49,9 +49,9 @@
         <select id="id_kind" name="kind">
           {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
         </select></p>
-      <p><label for="id_location_name">สถานที่</label>
+      <p><label for="id_location_name">สถานที่ / ชื่อจุด</label>
         <input id="id_location_name" name="location_name" maxlength="200">
-        <span class="hint">บังคับสำหรับ Mobile</span></p>
+        <span class="hint">บังคับสำหรับ Mobile และเมื่อเปิดจุดประเภทเดียวกันซ้ำในวันเดียว</span></p>
     </div>
     <div class="form-row">
       <p><label for="id_latitude">ละติจูด</label><input id="id_latitude" name="latitude" inputmode="decimal"></p>

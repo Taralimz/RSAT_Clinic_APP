@@ -38,8 +38,10 @@ from core.modules import available_modules, get_spec
 from core.permissions import FULL, Perm, site_levels
 from visits.encounter import add_service, move_step, start_service
 from visits.models import ServiceRecord, ServiceSession, Visit
+from visits.points import current_point, remember_point
 from visits.services import (
     VisitError,
+    carried_over_count,
     add_duty,
     close_session,
     duty_candidates,
@@ -48,6 +50,8 @@ from visits.services import (
     open_session,
     open_sessions,
     queue,
+    resolve_point,
+    service_points,
     session_summary,
     stale_sessions,
     start_visit,
@@ -253,8 +257,10 @@ def client_profile(request, client_id):
         "start_visit": None,
     }
     if can_start and p.unfinished is None:
+        point = current_point(request._request, site)
         data["start_visit"] = {
-            "sessions": [{"id": s.pk, "label": str(s)} for s in open_sessions(site)],
+            "sessions": [{"id": s.pk, "label": s.point_name} for s in open_sessions(site)],
+            "default_session": point.pk if point else None,
             "sources": [{"code": o.code, "label": o.label} for o in ChoiceOption.objects.filter(
                 group=ChoiceOption.Group.VISIT_SOURCE, is_active=True)],
             "modules": [{"code": m.code, "name": m.name}
@@ -302,9 +308,20 @@ def client_add_service(request, client_id):
 @doc
 @api_view(["GET"])
 def queue_board(request):
+    """The board of one service point, or of all (?point=all). Without ?point the
+    point the user chose or is on duty at (D94)."""
     site = current_site(request)
-    columns = queue(site)
+    asked = request.query_params.get("point")
+    point = resolve_point(site, request.user.pk, asked) if asked else current_point(request._request, site)
+    columns = queue(site, point)
     return Response({
+        "point": point.pk if point else None,
+        "points": [{
+            "id": p.session.pk, "label": p.session.point_name, "kind": p.session.kind,
+            "unfinished": p.unfinished, "on_duty": p.on_duty, "mine": p.mine,
+            "opened_at": p.session.created_at,
+        } for p in service_points(site, request.user.pk)],
+        "carried_over": carried_over_count(site),
         "stale_sessions": [{"id": s.pk, "label": str(s)} for s in stale_sessions(site)],
         "modules": [{"code": m.code, "name": m.name}
                     for m in available_modules(site.pk).order_by("sort_order", "pk")],
@@ -356,6 +373,18 @@ def record_step(request, record_id):
     return Response({"service_record": record.pk, "step": record.step})
 
 
+@doc
+@api_view(["POST"])
+def queue_point(request):
+    """Remember which point the user works at: a round id open today, or "all"."""
+    site = current_site(request)
+    value = request.data.get("point")
+    if not remember_point(request._request, site, value):
+        raise VisitError("เลือกจุดบริการที่เปิดอยู่ของวันนี้")
+    point = current_point(request._request, site)
+    return Response({"point": point.pk if point else None})
+
+
 # Sessions
 
 
@@ -380,9 +409,11 @@ def sessions(request):
         )
         return Response({"id": session.pk, "label": str(session)}, status=201)
     rows = []
+    queued = {p.session.pk: p.unfinished for p in service_points(site, request.user.pk)}
     for session in open_sessions(site):
         on_duty = session.staff_on_duty.filter(ended_at__isnull=True).select_related("user")
-        rows.append({"id": session.pk, "label": str(session), "kind": session.kind,
+        rows.append({"id": session.pk, "label": session.point_name, "kind": session.kind,
+                     "unfinished": queued.get(session.pk, 0),
                      "location_name": session.location_name, "opened_at": session.created_at,
                      "staff": [_duty_json(d) for d in on_duty]})
     return Response({

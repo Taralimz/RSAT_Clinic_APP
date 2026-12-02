@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardList, Search, UserPlus } from "lucide-react";
+import { Building2, ClipboardList, Search, Truck, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -9,8 +9,8 @@ import useSWR from "swr";
 import { useConfirm } from "@/components/feedback";
 import { Alert, Badge, Button, Empty, LinkButton, Loading, Menu, PageHeader, Stepper, Tabs, inputClass } from "@/components/ui";
 import { fetcher, post } from "@/lib/api";
-import { minutesSince, waited } from "@/lib/format";
-import type { Queue, QueueColumn, QueueEntry } from "@/lib/types";
+import { minutesSince, thdate, waited } from "@/lib/format";
+import type { Queue, QueueColumn, QueueEntry, ServicePoint } from "@/lib/types";
 import { useAction } from "@/lib/useAction";
 
 const LONG_WAIT_MINUTES = 30;
@@ -34,12 +34,20 @@ export default function QueuePage() {
     }));
   }, [data, filter]);
   const total = data?.columns.reduce((n, c) => n + c.entries.length, 0) ?? 0;
+  const { run } = useAction();
+  // Points opened before D94 may share a name; the opening time tells them apart.
+  const named = (p: ServicePoint) =>
+    data!.points.filter((o) => o.label === p.label).length > 1 ? `${p.label} ${thdate(p.opened_at, "time")}` : p.label;
+  const current = data?.points.find((p) => p.id === data.point);
+  const pointName = current ? named(current) : "ทุกจุด";
+  const choosePoint = (value: string) =>
+    run("point", () => post("queue/point/", { point: value }), "").then(() => mutate());
 
   return (
     <>
       <PageHeader
         title="กระดานคิว"
-        subtitle={data ? `ผู้รับบริการ ${total} คน · อัปเดตเองทุก 15 วินาที` : "กำลังโหลด…"}
+        subtitle={data ? `${data.points.length > 1 ? `${pointName} · ` : ""}ผู้รับบริการ ${total} คน · อัปเดตเองทุก 15 วินาที` : "กำลังโหลด…"}
         actions={<>
           <LinkButton href="/sessions" variant="secondary">รอบบริการ</LinkButton>
           <LinkButton href="/clients/new" variant="primary"><UserPlus className="size-4" />ลงทะเบียน</LinkButton>
@@ -51,6 +59,20 @@ export default function QueuePage() {
           action={<LinkButton href={`/sessions/${data.stale_sessions[0].id}`} variant="danger" size="sm">ตรวจและปิดรอบ</LinkButton>}>
           ต้องปิดก่อนจึงจะเปิดรอบวันนี้ได้
         </Alert>
+      )}
+      {data && data.points.length > 1 && (
+        <nav aria-label="จุดบริการ">
+          {/* Several points open today (D94): each sees its own queue, heads can see all. */}
+          <Tabs value={data.point ? String(data.point) : "all"} onChange={choosePoint}
+            tabs={[
+              { value: "all", label: "ทุกจุด" },
+              ...data.points.map((p) => ({
+                value: String(p.id),
+                label: <>{p.kind === "mobile" ? <Truck className="size-4" aria-hidden /> : <Building2 className="size-4" aria-hidden />}{named(p)}{p.mine && <span className="text-xs font-normal text-slate-500">(ฉันประจำ)</span>}</>,
+                count: p.unfinished,
+              })),
+            ]} />
+        </nav>
       )}
       {data && total > 0 && (
         <div className="relative mb-4 max-w-sm">
