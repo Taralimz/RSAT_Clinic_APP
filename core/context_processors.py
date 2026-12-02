@@ -17,6 +17,8 @@ def nav(request):
             "lab": bool(site_levels(Perm.LAB_REPORT) or site_levels(Perm.LAB_CONFIRM)),
             "referrals": bool(site_levels(Perm.LINKAGE_MANAGE)),
             "appointments": bool(site_levels(Perm.APPOINTMENT_MANAGE)),
+            "reports": FULL in site_levels(Perm.REPORT_VIEW).values(),
+            "dashboard": FULL in site_levels(Perm.DASHBOARD_VIEW).values(),
             "facilities": FULL in site_levels(Perm.SITE_SETTINGS).values(),
             "staff": bool(site_levels(Perm.USER_MANAGE)),
             "sites": has_permission_at_any_site(Perm.SYSTEM_MANAGE),

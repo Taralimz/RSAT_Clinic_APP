@@ -26,6 +26,11 @@ class TestType(AuditedModel):
     name = models.CharField("ชื่อการตรวจ", max_length=200)
     window_days = models.PositiveIntegerField("Window period (วัน)", default=DEFAULT_WINDOW_DAYS)
     interpretation_rule_code = models.CharField("รหัสกฎแปลผล", max_length=100, blank=True)
+    # A ChoiceOption code (group report_test_group), such as "hiv". Reports count
+    # tests by group, so no test name is written in report code (D84).
+    report_group = models.CharField(
+        "กลุ่มในรายงาน", max_length=50, blank=True, default="", db_default=""
+    )
     is_active = models.BooleanField("ใช้งานอยู่", default=True)
 
     class Meta:

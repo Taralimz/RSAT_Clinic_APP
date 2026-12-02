@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # config/ is left out on purpose: it is where the app is assembled (URLs, INSTALLED_APPS).
-CORE_AND_SHARED = ("core", "clients", "client360", "visits", "lab", "followup", "rules")
+CORE_AND_SHARED = ("core", "clients", "client360", "visits", "lab", "followup", "rules", "reports")
 
 
 def imported_names(path):

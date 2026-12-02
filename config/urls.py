@@ -17,6 +17,7 @@ from core.views import healthz
 from followup import views as followup_views
 from lab import views as lab_views
 from modules.testing import views as testing_views
+from reports import views as report_views
 from visits import views as visit_views
 
 urlpatterns = [
@@ -47,6 +48,10 @@ urlpatterns = [
         name="client_appointment",
     ),
     path("appointments/", followup_views.appointment_list, name="appointment_list"),
+    path("reports/", report_views.report, name="report"),
+    path("reports/export.csv", report_views.report_csv, name="report_csv"),
+    path("reports/cases/", report_views.case_list, name="report_cases"),
+    path("reports/today/", report_views.today, name="report_today"),
     path(
         "appointments/<int:appointment_id>/",
         followup_views.appointment_detail,

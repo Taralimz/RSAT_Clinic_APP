@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}ภาพรวมวันนี้{% endblock %}
+{% block head %}<meta http-equiv="refresh" content="300">{% endblock %}
+{% block content %}
+<h1>ภาพรวมวันนี้ {{ today.day|date:"j M Y" }} · {{ request.site.name }}</h1>
+<h2>Visit วันนี้</h2>
+<table>
+  {% for label, count in today.visits_by_status %}<tr><th>{{ label }}</th><td>{{ count }}</td></tr>{% endfor %}
+</table>
+<h2>งานค้าง</h2>
+<table>
+  <tr><th>ผลยืนยันแล้วยังไม่บันทึกการแจ้ง</th><td>{{ today.unnotified }}</td></tr>
+  <tr><th>รายการตรวจที่ผลยังไม่ยืนยัน</th><td>{{ today.pending_orders }}</td></tr>
+  <tr><th>ส่งต่อที่ยังรอ</th><td>{{ today.referrals_waiting }} (เกินเกณฑ์ {{ today.referrals_overdue }})</td></tr>
+  <tr><th>นัดวันนี้</th><td>{{ today.appointments_due }}</td></tr>
+  <tr><th>นัดที่เลยวันแล้วยังไม่บันทึก</th><td>{{ today.appointments_overdue }}</td></tr>
+</table>
+{% endblock %}

@@ -28,6 +28,8 @@
     {% for code, name in nav.modules %}<a href="{% url 'module_work' code %}">{{ name }}</a>{% endfor %}
     {% if nav.lab %}<a href="{% url 'lab_worklist' %}">งาน Lab</a>{% endif %}
     {% if nav.appointments %}<a href="{% url 'appointment_list' %}">นัดหมาย</a>{% endif %}
+    {% if nav.dashboard %}<a href="{% url 'report_today' %}">ภาพรวมวันนี้</a>{% endif %}
+    {% if nav.reports %}<a href="{% url 'report' %}">รายงาน</a>{% endif %}
     {% if nav.referrals %}<a href="{% url 'referral_list' %}">ส่งต่อ</a>{% endif %}
     {% if nav.facilities %}<a href="{% url 'facility_list' %}">สถานพยาบาลส่งต่อ</a>
     <a href="{% url 'service_module_list' %}">บริการ</a>{% endif %}

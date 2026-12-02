@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}รายงานตัวชี้วัด{% endblock %}
+{% block content %}
+<h1>รายงานตัวชี้วัด</h1>
+<form method="get">
+  <p><label for="id_start">ตั้งแต่</label><input id="id_start" type="date" name="start" value="{{ start|date:'Y-m-d' }}">
+    <label for="id_end">ถึง</label><input id="id_end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></p>
+  <fieldset><legend>สาขา (ไม่เลือก = ทุกสาขาที่มีสิทธิ์)</legend>
+    {% for site in sites %}<label><input type="checkbox" name="site" value="{{ site.pk }}"{% if site.pk in selected and selected|length < sites|length %} checked{% endif %}> {{ site.code }} {{ site.name }}</label> {% endfor %}
+  </fieldset>
+  <button type="submit">แสดง</button>
+  <button type="submit" formaction="{% url 'report_csv' %}">ส่งออก CSV (เปิดด้วย Excel)</button>
+</form>
+<p>สาขา: {{ summary.site_codes|join:", " }} · นับผลตามวันที่ผู้รับบริการทราบผล · คนที่ตรวจหลายครั้งในช่วงนี้นับครั้งเดียว</p>
+
+<h2>ตรวจและทราบผล</h2>
+<table>
+  <tr><th>กลุ่มการตรวจ</th><th>ตรวจและทราบผล (คน)</th><th>ผลบวก (คน)</th><th>อัตราผลบวก</th></tr>
+  {% for row in summary.groups %}
+  <tr><td>{{ row.label }}{% if row.code == hiv_group %} (HTS_TST){% endif %}</td>
+    <td>{{ row.tested }}</td>
+    <td>{% if can_list_cases %}<a href="{% url 'report_cases' %}?group={{ row.code }}&category=positive&start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}{% for id in selected %}&site={{ id }}{% endfor %}">{{ row.positive }}</a>{% else %}{{ row.positive }}{% endif %}</td>
+    <td>{{ row.positivity|default_if_none:"-" }}{% if row.positivity is not None %}%{% endif %}</td></tr>
+  {% empty %}<tr><td>ยังไม่มีผลในช่วงนี้ หรือยังไม่ได้กำหนดกลุ่มรายงานให้ชนิดการตรวจ</td></tr>{% endfor %}
+</table>
+
+{% for breakdown in summary.breakdowns %}
+<h3>HTS_TST ตาม{{ breakdown.title }}</h3>
+<table>
+  <tr><th>{{ breakdown.title }}</th><th>ตรวจ</th><th>บวก</th></tr>
+  {% for label, tested, positive in breakdown.rows %}<tr><td>{{ label }}</td><td>{{ tested }}</td><td>{{ positive }}</td></tr>
+  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
+</table>
+{% endfor %}
+
+<h2>Linkage (ผลบวก HIV ในช่วงนี้)</h2>
+<table>
+  <tr><th>ผลบวก</th><td>{{ summary.linkage.positives }}</td></tr>
+  <tr><th>เริ่มรักษาแล้ว</th><td>{{ summary.linkage.started }}{% if summary.linkage.rate is not None %} ({{ summary.linkage.rate }}%){% endif %}</td></tr>
+  <tr><th>มัธยฐานวันถึงเริ่มรักษา</th><td>{{ summary.linkage.median_days|default_if_none:"-" }}</td></tr>
+</table>
+
+<h2>ตัวนับ</h2>
+<table>
+  <tr><th>ผู้รับบริการ (คน ไม่นับซ้ำ)</th><td>{{ summary.people }}</td></tr>
+  <tr><th>Visit (ครั้ง ไม่นับออกก่อนรับบริการ)</th><td>{{ summary.encounters }}</td></tr>
+  {% for name, count in summary.records_by_module %}<tr><th>บริการเสร็จ: {{ name }}</th><td>{{ count }}</td></tr>{% endfor %}
+  {% for name, count in summary.active_episodes %}<tr><th>อยู่ในความดูแล ณ {{ end|date:"j M Y" }}: {{ name }}</th><td>{{ count }}</td></tr>{% endfor %}
+</table>
+
+<h2>ความครบถ้วนของข้อมูล</h2>
+<table>
+  <tr><th>ผลยืนยันแล้วยังไม่บันทึกการแจ้ง</th><td>{{ summary.unnotified }}</td></tr>
+  <tr><th>รายการตรวจที่ผลยังไม่ยืนยัน</th><td>{{ summary.pending_orders }}</td></tr>
+</table>
+{% endblock %}

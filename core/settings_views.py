@@ -27,6 +27,13 @@ from lab.services import (
 from followup.linkage import alert_days, save_alert_days
 from followup.models import AppointmentType, ResultFollowUp
 from followup.services import FollowUpError, add_result_follow_up, save_appointment_type
+from reports.models import ResultClass
+from reports.services import (
+    ReportConfigError,
+    remove_result_class,
+    set_report_group,
+    set_result_class,
+)
 from followup.services import toggle_active as toggle_follow_up
 from rules.models import Rule
 
@@ -136,6 +143,21 @@ def _apply_catalog_action(request, test_type):
             action=request.POST.get("follow_up_action", ""),
             appointment_type=appointment_type,
         )
+    elif action == "set_report_group":
+        set_report_group(test_type, request.POST.get("report_group", ""))
+    elif action == "set_result_class":
+        set_result_class(
+            test_type,
+            result=request.POST.get("result", "").strip(),
+            category=request.POST.get("category", ""),
+        )
+    elif action == "remove_result_class":
+        item = ResultClass.objects.filter(
+            pk=request.POST.get("result_class", "0"), test_type=test_type
+        ).first()
+        if item is None:
+            raise Http404
+        remove_result_class(item)
     elif action == "toggle_follow_up":
         item = ResultFollowUp.objects.filter(
             pk=request.POST.get("follow_up", "0"), test_type=test_type
@@ -172,7 +194,7 @@ def test_type_detail(request, test_type_id):
         try:
             with transaction.atomic():
                 _apply_catalog_action(request, test_type)
-        except (CatalogError, FollowUpError) as problem:
+        except (CatalogError, FollowUpError, ReportConfigError) as problem:
             messages.error(request, str(problem))
         return redirect("test_type_detail", test_type_id=test_type.pk)
     context = {
@@ -183,6 +205,11 @@ def test_type_detail(request, test_type_id):
         "follow_ups": test_type.follow_ups.select_related("appointment_type"),
         "follow_up_actions": ResultFollowUp.Action.choices,
         "appointment_types": AppointmentType.objects.filter(is_active=True),
+        "report_groups": ChoiceOption.objects.filter(
+            group=ChoiceOption.Group.REPORT_TEST_GROUP, is_active=True
+        ),
+        "result_classes": test_type.result_classes.all(),
+        "result_categories": ResultClass.Category.choices,
     }
     return render(request, "settings/test_type_detail.html", context)
 

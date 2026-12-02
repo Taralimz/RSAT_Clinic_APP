@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "visits",
     "lab",
     "followup",
+    "reports",
     "modules.testing",
 ]
 

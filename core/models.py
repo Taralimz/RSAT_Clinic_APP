@@ -82,6 +82,7 @@ class ChoiceOption(AuditedModel):
         INSURANCE_RIGHT = "insurance_right", "สิทธิการรักษา"
         CLIENT_IDENTIFIER = "client_identifier", "ประเภทตัวระบุ (HN ฯลฯ)"
         CONTACT_CHANNEL = "contact_channel", "ช่องทางติดตามนัด"
+        REPORT_TEST_GROUP = "report_test_group", "กลุ่มการตรวจในรายงาน"
 
     group = models.CharField("กลุ่ม", max_length=30, choices=Group.choices)
     code = models.CharField("รหัส", max_length=50)

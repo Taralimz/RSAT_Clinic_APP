@@ -3,9 +3,12 @@
 The all_sites managers skip site filtering. They exist for duplicate checks and may
 only be used in clients/services.py, which a test enforces.
 """
+import secrets
+
 from django.conf import settings
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import MD5, Cast, Concat, Random, Substr, Upper
 
 from core.base import AuditedManager, SiteScopedManager, SiteScopedModel
 from core.context import current_site_ids
@@ -21,8 +24,23 @@ class ClientManager(AuditedManager):
         return super().get_queryset().filter(Q(site_id__in=site_ids) | Q(pk__in=linked))
 
 
+def new_report_ref():
+    """A meaningless code for reports and exports in place of the UIC (D36, D85)."""
+    return "P" + secrets.token_hex(5).upper()
+
+
 class Client(SiteScopedModel):
     uic = models.CharField("UIC", max_length=20, unique=True)
+    # The database default covers rows written by code that predates this column.
+    report_ref = models.CharField(
+        "รหัสอ้างอิงในรายงาน",
+        max_length=20,
+        unique=True,
+        default=new_report_ref,
+        db_default=Concat(
+            Value("P"), Upper(Substr(MD5(Cast(Random(), output_field=models.TextField())), 1, 10))
+        ),
+    )
     nickname = models.CharField("ชื่อเล่น", max_length=100, blank=True)
     birth_year = models.PositiveIntegerField("ปีเกิด (ค.ศ.)", null=True, blank=True)
     sex_at_birth = models.CharField("เพศกำเนิด", max_length=50, blank=True)

@@ -36,6 +36,34 @@
   <button type="submit">เพิ่ม</button>
 </form>
 
+<h2>การนับในรายงาน</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="set_report_group">
+  <label for="id_report_group">กลุ่มในรายงาน</label>
+  <select id="id_report_group" name="report_group">
+    <option value="">ไม่นับในรายงานกลุ่มการตรวจ</option>
+    {% for group in report_groups %}<option value="{{ group.code }}"{% if group.code == test_type.report_group %} selected{% endif %}>{{ group.label }}</option>{% endfor %}
+  </select>
+  <button type="submit">บันทึก</button>
+</form>
+<ul>
+  {% for item in result_classes %}
+  <li>ผล <code>{{ item.result }}</code> นับเป็น {{ item.get_category_display }}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="result_class" value="{{ item.pk }}">
+      <button type="submit" name="action" value="remove_result_class">ลบ</button></form></li>
+  {% empty %}<li>ยังไม่ได้กำหนดว่าผลใดนับเป็นบวก (ผลที่ไม่กำหนดนับเป็น "ไม่จัดกลุ่ม")</li>{% endfor %}
+</ul>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="set_result_class">
+  <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุปที่จะจัดกลุ่ม">
+  <select name="category" aria-label="นับเป็น">
+    {% for value, label in result_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+  </select>
+  <button type="submit">บันทึก</button>
+</form>
+
 <h2>การทดสอบย่อย</h2>
 {% for assay in assays %}
 <fieldset>
