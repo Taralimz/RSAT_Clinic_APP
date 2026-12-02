@@ -60,6 +60,17 @@ def confirm(result_set):
         return confirm_results(result_set.pk)
 
 
+def notify_all(visit):
+    """Record every confirmed result as told, as the current actor."""
+    from followup.services import record_notification
+    from lab.models import ResultSet
+
+    for result_set in ResultSet.objects.filter(
+        order__visit=visit, status=ResultSet.Status.CONFIRMED
+    ):
+        record_notification(result_set.pk, True)
+
+
 def confirm_all_orders(visit, raw="nonreactive"):
     for order in LabOrder.objects.filter(visit=visit):
         codes = order.test_type.assays.values_list("code", flat=True)

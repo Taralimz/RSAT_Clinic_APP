@@ -14,6 +14,28 @@
   <button type="submit">บันทึก</button>
 </form>
 
+<h2>งานต่อตามผลสรุป</h2>
+<ul>
+  {% for item in follow_ups %}
+  <li>ผล <code>{{ item.result }}</code> → {{ item.get_action_display }}{% if item.appointment_type %} ({{ item.appointment_type.name }}){% endif %}{% if not item.is_active %} (ปิดใช้งาน){% endif %}
+    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="follow_up" value="{{ item.pk }}">
+      <button type="submit" name="action" value="toggle_follow_up">สลับสถานะ</button></form></li>
+  {% empty %}<li>ยังไม่มี</li>{% endfor %}
+</ul>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add_follow_up">
+  <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุป">
+  <select name="follow_up_action" aria-label="งานที่สร้าง">
+    {% for value, label in follow_up_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+  </select>
+  <select name="appointment_type" aria-label="ประเภทนัด">
+    <option value="">ไม่ใช้ประเภทนัด</option>
+    {% for item in appointment_types %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">เพิ่ม</button>
+</form>
+
 <h2>การทดสอบย่อย</h2>
 {% for assay in assays %}
 <fieldset>

@@ -49,6 +49,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `lab/models.py` | แคตตาล็อก (`test_type`, `assay`, `assay_option`, `test_kit`), `specimen`, `lab_order`, `result_set`, `result_value`, `diagnosis` |
 | `lab/workflow.py` | เก็บตัวอย่าง, รายงานผล, ยืนยันผลสองคน, แปลผล และแก้ผล |
 | `lab/services.py` | จัดการแคตตาล็อก (Super admin) |
+| `followup/` | การแจ้งผล, งานต่ออัตโนมัติ, `referral`, `appointment`, `treatment` และประเภทนัด |
 | `core/settings_views.py` | หน้าจัดการตัวเลือกและแคตตาล็อกการตรวจ |
 | `templates/` | หน้าจอ Django |
 | `rules/logic.py` | ตัวประมวลผลกฎรูปแบบ JsonLogic แบบเข้มงวด |

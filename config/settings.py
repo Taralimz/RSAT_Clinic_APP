@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     "clients",
     "visits",
     "lab",
+    "followup",
 ]
 
 MIDDLEWARE = [

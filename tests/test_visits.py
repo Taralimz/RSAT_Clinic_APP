@@ -12,7 +12,7 @@ from clients.services import ClientIdentity, link_existing_client, register_clie
 from core.context import actor_context, site_scope
 from lab.models import TestType
 from visits.models import ServiceSession, Visit, VisitEvent
-from tests.lab_helpers import choice_test, collect, confirm_all_orders
+from tests.lab_helpers import choice_test, collect, confirm_all_orders, notify_all
 from visits.pretest import save_pretest
 from visits.services import (
     VisitError,
@@ -74,6 +74,8 @@ def walk(visit, *statuses):
             collect(visit)
         if status == S.POSTTEST:
             confirm_all_orders(visit)
+        if status == S.DONE:
+            notify_all(visit)
         visit = move_visit(visit.pk, status)
     return visit
 

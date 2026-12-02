@@ -103,8 +103,12 @@ def start_visit(client_id, session, source, source_detail=""):
     return visit
 
 
-def move_visit(visit_id, target):
-    """Move to the next step, or mark as left. No skipping and no going back."""
+def move_visit(visit_id, target, pending_results_note=""):
+    """Move to the next step, or mark as left. No skipping and no going back.
+
+    Finishing needs every confirmed result marked as told or not told. If some
+    results have not come back yet, a reason is required and kept on the visit.
+    """
     with transaction.atomic():
         visit = Visit.objects.select_for_update().get(pk=visit_id)
         require_site_permission(Perm.QUEUE_MANAGE, visit.site_id)
@@ -127,6 +131,15 @@ def move_visit(visit_id, target):
 
             if not has_confirmed_result(visit):
                 raise VisitError("ต้องมีผลที่ยืนยันแล้วอย่างน้อย 1 รายการก่อน Post-test")
+        if target == Visit.Status.DONE:
+            from followup.services import outstanding
+
+            unrecorded, unconfirmed = outstanding(visit)
+            if unrecorded:
+                raise VisitError("ยังมีผลที่ยังไม่ได้บันทึกการแจ้งผล")
+            if unconfirmed and not pending_results_note.strip():
+                raise VisitError("ยังมีผลค้าง ต้องระบุเหตุผลก่อนจบ Visit")
+            visit.pending_results_note = pending_results_note.strip() if unconfirmed else ""
         visit.status = target
         visit.save()
         _record_event(visit)

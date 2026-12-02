@@ -22,6 +22,9 @@ from lab.services import (
     set_interpretation_rule,
     toggle_active,
 )
+from followup.models import AppointmentType, ResultFollowUp
+from followup.services import FollowUpError, add_result_follow_up, save_appointment_type
+from followup.services import toggle_active as toggle_follow_up
 from rules.models import Rule
 
 
@@ -116,6 +119,27 @@ def _apply_catalog_action(request, test_type):
             )
         else:
             toggle_active(assay)
+    elif action == "add_follow_up":
+        appointment_type = None
+        if request.POST.get("appointment_type"):
+            appointment_type = AppointmentType.objects.filter(
+                pk=request.POST["appointment_type"], is_active=True
+            ).first()
+            if appointment_type is None:
+                raise Http404
+        add_result_follow_up(
+            test_type,
+            result=request.POST.get("result", "").strip(),
+            action=request.POST.get("follow_up_action", ""),
+            appointment_type=appointment_type,
+        )
+    elif action == "toggle_follow_up":
+        item = ResultFollowUp.objects.filter(
+            pk=request.POST.get("follow_up", "0"), test_type=test_type
+        ).first()
+        if item is None:
+            raise Http404
+        toggle_follow_up(item)
     elif action == "toggle_option":
         item = AssayOption.objects.filter(
             pk=request.POST.get("option", "0"), assay__test_type=test_type
@@ -145,7 +169,7 @@ def test_type_detail(request, test_type_id):
         try:
             with transaction.atomic():
                 _apply_catalog_action(request, test_type)
-        except CatalogError as problem:
+        except (CatalogError, FollowUpError) as problem:
             messages.error(request, str(problem))
         return redirect("test_type_detail", test_type_id=test_type.pk)
     context = {
@@ -153,8 +177,44 @@ def test_type_detail(request, test_type_id):
         "assays": test_type.assays.prefetch_related("options", "kits"),
         "kinds": Assay.Kind.choices,
         "rules": Rule.objects.filter(category=Rule.Category.INTERPRETATION).order_by("code"),
+        "follow_ups": test_type.follow_ups.select_related("appointment_type"),
+        "follow_up_actions": ResultFollowUp.Action.choices,
+        "appointment_types": AppointmentType.objects.filter(is_active=True),
     }
     return render(request, "settings/test_type_detail.html", context)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def appointment_type_list(request):
+    _require_system_manage()
+    if request.method == "POST":
+        existing = None
+        if request.POST.get("appointment_type"):
+            existing = AppointmentType.objects.filter(pk=request.POST["appointment_type"]).first()
+            if existing is None:
+                raise Http404
+        name = request.POST.get("name", "").strip()[:200]
+        code = request.POST.get("code", "").strip()[:50]
+        try:
+            days = _window_days(request.POST.get("default_days", ""))
+            if not name or (existing is None and not code):
+                raise ValueError
+            with transaction.atomic():
+                save_appointment_type(
+                    code=code,
+                    name=name,
+                    default_days=days,
+                    is_active=request.POST.get("is_active") == "on",
+                    appointment_type=existing,
+                )
+        except ValueError:
+            messages.error(request, "กรอกชื่อ รหัส และจำนวนวัน 1–365")
+        except IntegrityError:
+            messages.error(request, "รหัสนี้มีอยู่แล้ว")
+        return redirect("appointment_type_list")
+    context = {"appointment_types": AppointmentType.objects.all()}
+    return render(request, "settings/appointment_types.html", context)
 
 
 @login_required

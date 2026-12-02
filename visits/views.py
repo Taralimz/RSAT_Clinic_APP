@@ -100,7 +100,7 @@ def visit_move(request, visit_id):
     if target not in Visit.Status.values:
         raise Http404
     try:
-        move_visit(visit_id, target)
+        move_visit(visit_id, target, request.POST.get("pending_results_note", "")[:500])
     except Visit.DoesNotExist:
         raise Http404 from None
     except VisitError as problem:

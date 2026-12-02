@@ -63,6 +63,7 @@ class Visit(SiteScopedModel):
     source = models.CharField("ที่มาของเคส", max_length=50)
     source_detail = models.CharField("รายละเอียดที่มา", max_length=100, blank=True)
     kp = models.CharField("กลุ่ม KP ณ วันนั้น", max_length=50, blank=True)
+    pending_results_note = models.TextField("เหตุผลที่จบ Visit โดยมีผลค้าง", blank=True)
 
     class Meta:
         db_table = "visit"

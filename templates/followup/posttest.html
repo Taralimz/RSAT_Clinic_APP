@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Post-test{% endblock %}
+{% block content %}
+<h1>Post-test: {{ visit.client.uic }}</h1>
+<p>ผลสรุปมาจากระบบแปลผลเท่านั้น ไม่มีการเลือกผลซ้ำในหน้านี้</p>
+
+{% for result_set, diagnosis, outcome in summary %}
+<h2>{{ result_set.order.test_type.name }}</h2>
+{% if diagnosis %}<p>ผลสรุป: <strong>{{ diagnosis.result }}</strong>{% if diagnosis.is_correction %} <span class="error">(ผลแก้ไข ต้องแจ้งใหม่)</span>{% endif %}</p>{% endif %}
+<table>{% for value in result_set.values.all %}<tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td></tr>{% endfor %}</table>
+<p>การแจ้งผล: {% if outcome == "notified" %}แจ้งแล้ว{% elif outcome == "not_notified" %}ยังไม่ได้แจ้ง{% else %}<span class="error">ยังไม่บันทึก</span>{% endif %}</p>
+{% if can_notify and outcome != "notified" %}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="result_set" value="{{ result_set.pk }}">
+  <button type="submit" name="action" value="notified">แจ้งผลแล้ว</button>
+  <p><label for="id_reason_{{ result_set.pk }}">เหตุผลที่ไม่ได้แจ้ง</label>
+    <input id="id_reason_{{ result_set.pk }}" name="reason"></p>
+  <button type="submit" name="action" value="not_notified">บันทึกว่าไม่ได้แจ้ง</button>
+</form>
+{% endif %}
+{% empty %}
+<p>ยังไม่มีผลที่ยืนยันแล้ว</p>
+{% endfor %}
+
+<h2>งานต่อที่ระบบสร้าง</h2>
+<ul>
+  {% for referral in referrals %}<li>ส่งต่อ: {{ referral.reason }} ({{ referral.get_status_display }})</li>{% endfor %}
+  {% for appointment in appointments %}<li>นัด {{ appointment.appointment_type.name }} วันที่ {{ appointment.due_date|date:"j M Y" }}</li>{% endfor %}
+  {% if not referrals and not appointments %}<li>ไม่มี</li>{% endif %}
+</ul>
+
+{% if can_treat %}
+<h2>บันทึกการรักษาในคลินิก</h2>
+{% for treatment in treatments %}<p>{{ treatment.drug }} · {{ treatment.dose }} (สั่งโดย {{ treatment.created_by.username }})</p>{% endfor %}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="treatment">
+  <p><label for="id_diagnosis">สำหรับผล</label>
+    <select id="id_diagnosis" name="diagnosis"><option value="">ไม่ระบุ</option>
+      {% for result_set, diagnosis, outcome in summary %}{% if diagnosis %}<option value="{{ diagnosis.pk }}">{{ result_set.order.test_type.name }}: {{ diagnosis.result }}</option>{% endif %}{% endfor %}
+    </select></p>
+  <p><label for="id_drug">ยา</label><input id="id_drug" name="drug" maxlength="200"></p>
+  <p><label for="id_dose">ขนาดและวิธีใช้</label><input id="id_dose" name="dose" maxlength="200"></p>
+  <p><label for="id_note">หมายเหตุ</label><input id="id_note" name="note"></p>
+  <button type="submit">บันทึกการรักษา</button>
+</form>
+{% endif %}
+
+{% if can_finish %}
+<h2>จบ Visit</h2>
+{% if unrecorded %}<p class="error">ยังมีผล {{ unrecorded }} รายการที่ยังไม่บันทึกการแจ้งผล</p>
+{% else %}
+<form method="post" action="{% url 'visit_move' visit.pk %}">
+  {% csrf_token %}
+  {% if unconfirmed %}
+  <p>ยังมีผลค้าง {{ unconfirmed }} รายการ ผลจะยังอยู่ในรายการรอผล</p>
+  <p><label for="id_pending">เหตุผลที่จบ Visit โดยมีผลค้าง</label><input id="id_pending" name="pending_results_note" required></p>
+  {% endif %}
+  <button type="submit" name="to" value="done">จบ Visit</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

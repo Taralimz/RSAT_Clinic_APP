@@ -1,0 +1,123 @@
+"""Post-test notification, follow-up configuration, referrals, appointments, treatment."""
+from django.db import models
+
+from core.base import AuditedModel, SiteScopedModel
+
+
+class AppointmentType(AuditedModel):
+    """Central configuration, such as retest at 45 days or treatment follow-up."""
+
+    code = models.CharField("รหัส", max_length=50, unique=True)
+    name = models.CharField("ชื่อ", max_length=200)
+    default_days = models.PositiveIntegerField("นัดหลังวันแจ้งผล (วัน)")
+    is_active = models.BooleanField("ใช้งานอยู่", default=True)
+
+    class Meta:
+        db_table = "appointment_type"
+        ordering = ["default_days", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
+class ResultFollowUp(AuditedModel):
+    """Which follow-up a diagnosis result creates. Configuration, never code."""
+
+    class Action(models.TextChoices):
+        REFERRAL = "referral", "สร้างรายการส่งต่อและ Linkage"
+        APPOINTMENT = "appointment", "นัดตามประเภทนัด"
+        RETEST_IF_IN_WINDOW = "retest_if_in_window", "นัดตรวจซ้ำวันสิ้นสุด Window ถ้ายังอยู่ใน Window"
+
+    test_type = models.ForeignKey("lab.TestType", on_delete=models.PROTECT, related_name="follow_ups")
+    result = models.CharField("ผลสรุป", max_length=50)
+    action = models.CharField("งานที่สร้าง", max_length=30, choices=Action.choices)
+    appointment_type = models.ForeignKey(
+        AppointmentType, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    is_active = models.BooleanField("ใช้งานอยู่", default=True)
+
+    class Meta:
+        db_table = "result_follow_up"
+
+
+class ResultNotification(SiteScopedModel):
+    """Whether a confirmed result was told to the client. Append-only history."""
+
+    class Outcome(models.TextChoices):
+        NOTIFIED = "notified", "แจ้งผลแล้ว"
+        NOT_NOTIFIED = "not_notified", "ไม่ได้แจ้ง"
+
+    result_set = models.ForeignKey(
+        "lab.ResultSet", on_delete=models.PROTECT, related_name="notifications"
+    )
+    outcome = models.CharField("ผลการแจ้ง", max_length=20, choices=Outcome.choices)
+    reason = models.TextField("เหตุผลที่ไม่ได้แจ้ง", blank=True)
+
+    class Meta:
+        db_table = "result_notification"
+        ordering = ["pk"]
+
+
+class Referral(SiteScopedModel):
+    """Referral and linkage. Full tracking screens come with M6."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "รอส่งต่อ"
+        SENT = "sent", "ส่งแล้ว"
+        ARRIVED = "arrived", "ถึงปลายทาง"
+        TREATMENT_STARTED = "treatment_started", "เริ่มยาต้าน"
+        LOST = "lost", "หายจากการติดตาม"
+        REFUSED = "refused", "ปฏิเสธ"
+
+    client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="referrals")
+    visit = models.ForeignKey("visits.Visit", on_delete=models.PROTECT, related_name="referrals")
+    diagnosis = models.ForeignKey(
+        "lab.Diagnosis", null=True, blank=True, on_delete=models.PROTECT, related_name="referrals"
+    )
+    reason = models.CharField("เหตุผล", max_length=200)
+    status = models.CharField(
+        "สถานะ", max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+
+    class Meta:
+        db_table = "referral"
+
+
+class Appointment(SiteScopedModel):
+    """An appointment. Reminders and the daily task list come with M7."""
+
+    class Status(models.TextChoices):
+        SCHEDULED = "scheduled", "นัดแล้ว"
+        ATTENDED = "attended", "มาตามนัด"
+        MISSED = "missed", "ขาดนัด"
+        RESCHEDULED = "rescheduled", "เลื่อนนัด"
+        CANCELLED = "cancelled", "ยกเลิก"
+
+    client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="appointments")
+    visit = models.ForeignKey(
+        "visits.Visit", null=True, blank=True, on_delete=models.PROTECT, related_name="appointments"
+    )
+    appointment_type = models.ForeignKey(AppointmentType, on_delete=models.PROTECT, related_name="+")
+    due_date = models.DateField("วันนัด")
+    status = models.CharField(
+        "สถานะ", max_length=20, choices=Status.choices, default=Status.SCHEDULED
+    )
+    created_automatically = models.BooleanField("ระบบสร้างให้", default=False)
+
+    class Meta:
+        db_table = "appointment"
+
+
+class Treatment(SiteScopedModel):
+    """Treatment given at the clinic. The prescriber is the user who recorded it."""
+
+    visit = models.ForeignKey("visits.Visit", on_delete=models.PROTECT, related_name="treatments")
+    diagnosis = models.ForeignKey(
+        "lab.Diagnosis", null=True, blank=True, on_delete=models.PROTECT, related_name="treatments"
+    )
+    drug = models.CharField("ยา", max_length=200)
+    dose = models.CharField("ขนาดและวิธีใช้", max_length=200)
+    note = models.TextField("หมายเหตุ", blank=True)
+
+    class Meta:
+        db_table = "treatment"
