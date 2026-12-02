@@ -1,0 +1,122 @@
+"""Registry of service modules (docs/architecture.md section 4).
+
+A module is usable at a site only when all three hold:
+1. its code registered a ModuleSpec here (from its AppConfig.ready),
+2. its service_module row is active, and
+3. the site has an active site_service_module row.
+
+Core and shared apps talk to modules only through this registry and core.events.
+"""
+from dataclasses import dataclass
+from typing import Callable, Optional
+
+from django.core.exceptions import PermissionDenied
+
+from core.models import ServiceModule, SiteServiceModule
+from core.permissions import (
+    Perm,
+    has_permission_at_any_site,
+    require_site_permission,
+    site_levels,
+)
+
+
+@dataclass(frozen=True)
+class ModuleSpec:
+    code: str
+    # Permission a user needs at the site to add or run this service.
+    record_permission: Perm
+    # Called inside the transaction after a service record is created.
+    on_start: Optional[Callable] = None
+
+
+_REGISTRY: dict[str, ModuleSpec] = {}
+
+
+def register(spec):
+    existing = _REGISTRY.get(spec.code)
+    if existing is not None and existing != spec:
+        raise ValueError(f"Module {spec.code} is already registered")
+    _REGISTRY[spec.code] = spec
+
+
+def unregister(code):
+    """For tests only."""
+    _REGISTRY.pop(code, None)
+
+
+def get_spec(code):
+    return _REGISTRY.get(code)
+
+
+def registered_codes():
+    return frozenset(_REGISTRY)
+
+
+def available_modules(site_id):
+    """Modules this site offers, with registered code and an active catalog row."""
+    enabled = SiteServiceModule.objects.filter(site_id=site_id).values("module_id")
+    return ServiceModule.objects.filter(
+        pk__in=enabled, is_active=True, code__in=registered_codes()
+    )
+
+
+def usable_modules(site_id):
+    """Available modules the actor may record at this site."""
+    return [
+        module
+        for module in available_modules(site_id)
+        if site_levels(_REGISTRY[module.code].record_permission).get(site_id) is not None
+    ]
+
+
+def require_module(site_id, code, *, full=True):
+    """The module and its spec, if the site offers it and the actor may use it.
+
+    full=False also lets ASSIGNED-level staff through; callers must then limit
+    the records to their assigned clients.
+    """
+    module = available_modules(site_id).filter(code=code).first()
+    if module is None:
+        raise PermissionDenied(f"Service module {code} is not available at this site")
+    spec = _REGISTRY[code]
+    if full:
+        require_site_permission(spec.record_permission, site_id)
+    elif site_levels(spec.record_permission).get(site_id) is None:
+        raise PermissionDenied(f"Missing permission: {spec.record_permission}")
+    return module, spec
+
+
+# Configuration
+
+
+def save_service_module(*, code, name, kind, sensitivity, is_active=True, module=None):
+    """Super admin keeps the central catalog. Codes never change once created."""
+    if not has_permission_at_any_site(Perm.SYSTEM_MANAGE):
+        raise PermissionDenied("Missing permission: system.manage")
+    if not code.strip() or not name.strip():
+        raise ValueError("Code and name are required")
+    if kind not in ServiceModule.Kind.values or sensitivity not in ServiceModule.Sensitivity.values:
+        raise ValueError("Unknown kind or sensitivity")
+    if module is None:
+        module = ServiceModule(code=code.strip(), kind=kind)
+    elif module.kind != kind:
+        # Existing records and episodes depend on the kind.
+        raise ValueError("Kind cannot change after creation")
+    module.name = name.strip()
+    module.sensitivity = sensitivity
+    module.is_active = is_active
+    module.save()
+    return module
+
+
+def set_site_module(site, module, enabled):
+    """Site admin turns a catalog module on or off for their own site."""
+    require_site_permission(Perm.SITE_SETTINGS, site.pk)
+    link = SiteServiceModule.objects.filter(site=site, module=module).first()
+    if enabled and link is None:
+        if not module.is_active:
+            raise ValueError("Module is not active in the catalog")
+        SiteServiceModule.objects.create(site=site, module=module)
+    elif not enabled and link is not None:
+        link.delete()

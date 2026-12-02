@@ -53,6 +53,7 @@ urlpatterns = [
     path("visits/<int:visit_id>/posttest/", followup_views.posttest, name="posttest"),
     path("referrals/", followup_views.referral_list, name="referral_list"),
     path("referrals/<int:referral_id>/", followup_views.referral_detail, name="referral_detail"),
+    path("settings/modules/", settings_views.service_module_list, name="service_module_list"),
     path("settings/facilities/", followup_views.facility_list, name="facility_list"),
     path("settings/appointment-types/", settings_views.appointment_type_list, name="appointment_type_list"),
     # Admin has its own password form, which must not sidestep the login flow above.

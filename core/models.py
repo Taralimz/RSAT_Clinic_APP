@@ -4,7 +4,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 
-from core.base import AuditedModel, AuditMixin
+from core.base import AuditedModel, AuditMixin, SiteScopedModel
 
 
 class User(AuditMixin, AbstractUser):
@@ -169,3 +169,60 @@ class AuditLog(models.Model):
 
     def delete(self, using=None, keep_parents=False):
         raise NotImplementedError("audit_log is append-only")
+
+
+class ServiceModule(AuditedModel):
+    """Service catalog. A row makes a module known; code in modules/ makes it work."""
+
+    class Kind(models.TextChoices):
+        EPISODIC = "episodic", "รับบริการเป็นครั้ง"
+        CONTINUOUS = "continuous", "ดูแลต่อเนื่อง (มี episode)"
+
+    class Sensitivity(models.TextChoices):
+        STANDARD = "standard", "ทั่วไป"
+        CLINICAL = "clinical", "ข้อมูลทางคลินิก"
+        HIGH = "high", "อ่อนไหวสูง"
+
+    code = models.CharField("รหัส", max_length=50, unique=True)
+    name = models.CharField("ชื่อบริการ", max_length=200)
+    kind = models.CharField("ชนิด", max_length=20, choices=Kind.choices)
+    sensitivity = models.CharField(
+        "ระดับความอ่อนไหว", max_length=20, choices=Sensitivity.choices, default=Sensitivity.CLINICAL
+    )
+    sort_order = models.PositiveIntegerField("ลำดับ", default=0)
+    is_active = models.BooleanField("ใช้งานอยู่", default=True)
+
+    class Meta:
+        db_table = "service_module"
+        ordering = ["sort_order", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
+class SiteServiceModule(SiteScopedModel):
+    """A module this site offers. Soft delete turns it off for the site."""
+
+    module = models.ForeignKey(ServiceModule, on_delete=models.PROTECT, related_name="site_links")
+
+    class Meta:
+        db_table = "site_service_module"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site", "module"],
+                condition=Q(deleted_at__isnull=True),
+                name="unique_active_site_service_module",
+            )
+        ]
+
+
+class DomainEvent(SiteScopedModel):
+    """Outbox of events between modules. Payload holds ids only, never PII. Append-only."""
+
+    name = models.CharField(max_length=100)
+    payload = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
+
+    class Meta:
+        db_table = "domain_event"
+        ordering = ["pk"]
+        indexes = [models.Index(fields=["name", "created_at"])]

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}บริการ (Service Modules){% endblock %}
+{% block content %}
+<h1>บริการ (Service Modules)</h1>
+<p>Module ใช้งานได้ที่สาขาเมื่อเปิดในแคตตาล็อก มีโค้ดของ Module แล้ว และสาขาเปิดใช้</p>
+<table>
+  <tr><th>บริการ</th><th>ชนิด / ความอ่อนไหว</th><th>แคตตาล็อก</th><th>สาขา {{ site.name }}</th></tr>
+  {% for module, enabled, has_code in modules %}
+  <tr>
+    <td>{{ module.name }}<br><code>{{ module.code }}</code>{% if not has_code %}<br><span class="error">ยังไม่มีโค้ดของ Module</span>{% endif %}</td>
+    <td>{{ module.get_kind_display }}<br>{{ module.get_sensitivity_display }}</td>
+    <td>
+      {% if module.is_active %}ใช้งานอยู่{% else %}ปิด{% endif %}
+      {% if manages_catalog %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle_catalog"><input type="hidden" name="module" value="{{ module.pk }}"><button type="submit">{% if module.is_active %}ปิด{% else %}เปิด{% endif %}</button></form>{% endif %}
+    </td>
+    <td>
+      {% if enabled %}เปิดใช้{% else %}ไม่เปิด{% endif %}
+      {% if manages_site and module.is_active or manages_site and enabled %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="{% if enabled %}disable{% else %}enable{% endif %}"><input type="hidden" name="module" value="{{ module.pk }}"><button type="submit">{% if enabled %}ปิดที่สาขานี้{% else %}เปิดที่สาขานี้{% endif %}</button></form>{% endif %}
+    </td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4">ยังไม่มีบริการ</td></tr>
+  {% endfor %}
+</table>
+{% if manages_catalog %}
+<h2>เพิ่มบริการในแคตตาล็อก</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="add">
+  <p><label for="id_code">รหัส (ตรงกับโค้ด Module)</label><input id="id_code" name="code" maxlength="50"></p>
+  <p><label for="id_name">ชื่อ</label><input id="id_name" name="name" maxlength="200"></p>
+  <p><label for="id_kind">ชนิด</label><select id="id_kind" name="kind">{% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
+  <p><label for="id_sensitivity">ระดับความอ่อนไหว</label><select id="id_sensitivity" name="sensitivity">{% for value, label in sensitivities %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
+  <button type="submit">เพิ่ม</button>
+</form>
+{% endif %}
+{% endblock %}

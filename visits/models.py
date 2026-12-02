@@ -105,3 +105,82 @@ class VisitEvent(SiteScopedModel):
     class Meta:
         db_table = "visit_event"
         ordering = ["at", "pk"]
+
+
+class ServiceEpisode(SiteScopedModel):
+    """Continuous care in one module, such as PrEP or ART, across many encounters.
+
+    Returning to care after an episode ended starts a new episode, so history and
+    retention counts stay correct.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "กำลังดูแล"
+        ENDED = "ended", "สิ้นสุดแล้ว"
+
+    client = models.ForeignKey(
+        "clients.Client", on_delete=models.PROTECT, related_name="service_episodes"
+    )
+    module = models.ForeignKey("core.ServiceModule", on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(
+        "สถานะ", max_length=20, choices=Status.choices, default=Status.ACTIVE
+    )
+    started_on = models.DateField("วันเริ่ม")
+    ended_on = models.DateField("วันสิ้นสุด", null=True, blank=True)
+    end_reason = models.TextField("เหตุผลที่สิ้นสุด", blank=True)
+
+    class Meta:
+        db_table = "service_episode"
+        ordering = ["-started_on", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                # Per site: see visits/encounter.py _active_episode.
+                fields=["client", "module", "site"],
+                condition=Q(deleted_at__isnull=True) & Q(status="active"),
+                name="one_active_episode_per_client_module",
+            ),
+            models.CheckConstraint(
+                condition=Q(status="active", ended_on__isnull=True)
+                | Q(status="ended", ended_on__isnull=False),
+                name="episode_end_date_matches_status",
+            ),
+        ]
+
+
+class ServiceRecord(SiteScopedModel):
+    """One service given in one encounter. Module-specific tables hang off this row."""
+
+    class Status(models.TextChoices):
+        IN_PROGRESS = "in_progress", "กำลังให้บริการ"
+        COMPLETED = "completed", "เสร็จ"
+        CANCELLED = "cancelled", "ยกเลิก"
+
+    encounter = models.ForeignKey(Visit, on_delete=models.PROTECT, related_name="service_records")
+    # Same as encounter.client. Kept here so reports count clients without a join.
+    client = models.ForeignKey(
+        "clients.Client", on_delete=models.PROTECT, related_name="service_records"
+    )
+    module = models.ForeignKey("core.ServiceModule", on_delete=models.PROTECT, related_name="+")
+    episode = models.ForeignKey(
+        ServiceEpisode,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="service_records",
+    )
+    status = models.CharField(
+        "สถานะ", max_length=20, choices=Status.choices, default=Status.IN_PROGRESS
+    )
+    completed_at = models.DateTimeField("เวลาเสร็จ", null=True, blank=True)
+    cancel_reason = models.TextField("เหตุผลที่ยกเลิก", blank=True)
+
+    class Meta:
+        db_table = "service_record"
+        ordering = ["pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["encounter", "module"],
+                condition=Q(deleted_at__isnull=True) & ~Q(status="cancelled"),
+                name="one_live_service_per_encounter_module",
+            )
+        ]

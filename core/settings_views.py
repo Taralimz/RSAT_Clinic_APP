@@ -10,8 +10,10 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from core.models import ChoiceOption
-from core.permissions import Perm, has_permission_at_any_site
+from core.current_site import site_required
+from core.models import ChoiceOption, ServiceModule, SiteServiceModule
+from core.modules import registered_codes, save_service_module, set_site_module
+from core.permissions import FULL, Perm, has_permission_at_any_site, site_levels
 from lab.models import Assay, AssayOption, TestKit, TestType
 from lab.services import (
     CatalogError,
@@ -255,3 +257,63 @@ def test_type_list(request):
             messages.error(request, "รหัสนี้มีอยู่แล้ว")
         return redirect("test_type_list")
     return render(request, "settings/test_types.html", {"test_types": TestType.objects.all()})
+
+
+@site_required
+@require_http_methods(["GET", "POST"])
+def service_module_list(request):
+    """Catalog (Super admin) and this site's enabled modules (site settings)."""
+    manages_catalog = has_permission_at_any_site(Perm.SYSTEM_MANAGE)
+    manages_site = site_levels(Perm.SITE_SETTINGS).get(request.site.pk) == FULL
+    if not manages_catalog and not manages_site:
+        raise PermissionDenied("Missing permission: site.settings")
+    if request.method == "POST":
+        action = request.POST.get("action")
+        try:
+            with transaction.atomic():
+                if action == "add":
+                    save_service_module(
+                        code=request.POST.get("code", "")[:50],
+                        name=request.POST.get("name", "")[:200],
+                        kind=request.POST.get("kind", ""),
+                        sensitivity=request.POST.get("sensitivity", ""),
+                    )
+                else:
+                    module = ServiceModule.objects.filter(
+                        pk=request.POST.get("module", "0")
+                    ).first()
+                    if module is None:
+                        raise Http404
+                    if action == "toggle_catalog":
+                        save_service_module(
+                            code=module.code,
+                            name=module.name,
+                            kind=module.kind,
+                            sensitivity=module.sensitivity,
+                            is_active=not module.is_active,
+                            module=module,
+                        )
+                    elif action in {"enable", "disable"}:
+                        set_site_module(request.site, module, action == "enable")
+                    else:
+                        raise Http404
+        except ValueError:
+            messages.error(request, "ข้อมูลไม่ครบหรือไม่ถูกต้อง")
+        except IntegrityError:
+            messages.error(request, "รหัสนี้มีอยู่แล้ว")
+        return redirect("service_module_list")
+    enabled = set(
+        SiteServiceModule.objects.filter(site=request.site).values_list("module_id", flat=True)
+    )
+    context = {
+        "site": request.site,
+        "modules": [
+            (module, module.pk in enabled, module.code in registered_codes())
+            for module in ServiceModule.objects.all()
+        ],
+        "manages_catalog": manages_catalog,
+        "manages_site": manages_site,
+        "kinds": ServiceModule.Kind.choices,
+        "sensitivities": ServiceModule.Sensitivity.choices,
+    }
+    return render(request, "settings/service_modules.html", context)

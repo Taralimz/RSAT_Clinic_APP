@@ -30,6 +30,8 @@ NOT_SERVICE_TABLES = {
     "ResultFollowUp",
     # One system-wide number (alert days), no client data. See D66.
     "LinkageSetting",
+    # Central service catalog, no client data. See docs/architecture.md section 3.
+    "ServiceModule",
 }
 # django_otp tables hold staff credentials, not service data.
 
