@@ -193,6 +193,11 @@ def test_visit_and_queue_flow(api, site_a, cns, client_a):
     entry = pretest["entries"][0]
     assert entry["uic"] == client_a.uic and entry["next_step"] == "specimen"
     assert entry["link"]["url"].endswith("/pretest/")
+    assert entry["step"] == "pretest" and entry["step_label"] == "Pre-test"
+    assert [st["code"] for st in entry["steps"]] == ["pretest", "specimen", "waiting_result", "posttest"]
+    today = session.get(f"clients/{client_a.pk}/").json()["services_today"]
+    assert today[0]["module"]["code"] == "testing" and today[0]["step"] == "pretest"
+    assert today[0]["link"]["url"].endswith("/pretest/")
     refused = session.post(f"service-records/{entry['record']}/step/", {"to": "specimen"})
     assert refused.status_code == 400 and "Pre-test" in refused.json()["detail"]
     left = session.post(f"visits/{entry['visit']}/move/", {"to": "left"})

@@ -19,6 +19,7 @@ export type Me = {
 export type QueueEntry = {
   visit: number; client: number; uic: string; nickname: string; entered_at: string;
   record: number | null; next_step: string | null; next_label: string;
+  step: string; step_label: string; steps: { code: string; label: string }[];
   link: { label: string; url: string } | null; can_finish: boolean;
 };
 export type QueueColumn = { key: string; title: string; group: string; entries: QueueEntry[] };
@@ -40,6 +41,11 @@ export type Profile = {
   alerts: { text: string; url: string }[];
   unfinished: ({ id: number } & Status) | null;
   addable_modules: Module[];
+  services_today: {
+    record: number; module: Module; code: string; label: string;
+    step: string; step_label: string; steps: { code: string; label: string }[];
+    link: { label: string; url: string } | null;
+  }[];
   sections: { module: Module; lines: { label: string; value: string | number }[]; links: { label: string; url: string }[] }[];
   episodes: ({ id: number; module: string; started_on: string; ended_on: string | null; end_reason: string } & Status)[];
   timeline: { at: string; title: string; detail: string; url: string }[];

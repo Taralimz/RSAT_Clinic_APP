@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import Http404
+from django.urls import reverse
 from django.middleware.csrf import get_token
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
@@ -32,7 +33,7 @@ from clients.services import (
 from core.context_processors import nav_flags
 from core.current_site import SESSION_KEY, accessible_sites, get_current_site
 from core.models import ChoiceOption
-from core.modules import available_modules
+from core.modules import available_modules, get_spec
 from core.permissions import FULL, Perm, site_levels
 from visits.encounter import add_service, move_step, start_service
 from visits.models import ServiceRecord, ServiceSession, Visit
@@ -177,6 +178,32 @@ def _badge(code, label):
     return {"code": code, "label": label}
 
 
+def _steps(record):
+    """Where a service record is in its module's steps, for progress displays."""
+    spec = get_spec(record.module.code)
+    steps = [{"code": code, "label": label} for code, label in (spec.steps if spec else ())]
+    label = spec.step_label(record.step) if spec and record.step else ""
+    return {"step": record.step, "step_label": label, "steps": steps}
+
+
+def _services_today(encounter):
+    """Each service of the open visit with its step and the page for that step."""
+    rows = []
+    for record in ServiceRecord.objects.filter(encounter=encounter).exclude(
+        status=ServiceRecord.Status.CANCELLED
+    ).select_related("module"):
+        spec = get_spec(record.module.code)
+        link = None
+        if spec and record.status == ServiceRecord.Status.IN_PROGRESS and record.step in spec.step_links:
+            link_label, url_name = spec.step_links[record.step]
+            link = {"label": link_label, "url": reverse(url_name, args=[encounter.pk])}
+        rows.append({
+            "record": record.pk, "module": {"code": record.module.code, "name": record.module.name},
+            **_badge(record.status, record.get_status_display()), **_steps(record), "link": link,
+        })
+    return rows
+
+
 @extend_schema(operation_id="client_profile")
 @doc
 @api_view(["GET"])
@@ -199,6 +226,7 @@ def client_profile(request, client_id):
             "id": p.unfinished.pk, **_badge(p.unfinished.status, p.unfinished.get_status_display())
         },
         "addable_modules": [{"code": m.code, "name": m.name} for m in p.addable_modules],
+        "services_today": _services_today(p.unfinished) if p.unfinished else [],
         "sections": [{
             "module": {"code": s.module.code, "name": s.module.name},
             "lines": [{"label": label, "value": value} for label, value in s.panel.lines],
@@ -284,6 +312,7 @@ def queue_board(request):
                 "visit": e.visit.pk, "client": e.visit.client_id, "uic": e.visit.client.uic,
                 "nickname": e.nickname, "entered_at": e.entered_at,
                 "record": e.record.pk if e.record else None,
+                **(_steps(e.record) if e.record else {"step": "", "step_label": "", "steps": []}),
                 "next_step": e.next_step, "next_label": e.next_label,
                 "link": {"label": e.link_label, "url": e.link_url} if e.link_url else None,
                 "can_finish": e.can_finish,

@@ -28,7 +28,7 @@ docker compose up -d frontend
 | `src/lib/api.ts` | เรียก API พร้อม CSRF และพาไปเข้าระบบเมื่อได้ 401 |
 | `src/lib/format.ts` | วันที่ พ.ศ. และเวลารอภาษาไทย |
 | `src/lib/types.ts` | รูปแบบข้อมูลที่ API ตอบ |
-| `src/components/` | AppShell (หัว, เมนูตามสิทธิ์, เลือกสาขา) และ UI พื้นฐาน |
+| `src/components/` | AppShell (เมนูข้าง/ล่าง, ค้นหาทุกหน้า, เลือกสาขา), `ui.tsx` (ปุ่ม, การ์ด, แถบขั้นตอน, แท็บ, เมนู ⋯), `feedback.tsx` (toast, หน้าต่างยืนยัน) |
 | `src/app/` | หน้า: กระดานคิว, ผู้รับบริการ, ลงทะเบียน, โปรไฟล์, รอบบริการ, ปิดรอบ |
 
 หน้าที่ยังไม่ย้าย (Lab, Pre/Post-test, นัด, ส่งต่อ, รายงาน, ตั้งค่า) เมนูจะเปิดหน้า Django เดิม
@@ -39,4 +39,5 @@ docker compose up -d frontend
 - ห้ามแสดงหรือขอ PII ผ่าน API ใหม่โดยไม่มีช่องทางเปิดดูที่บันทึก audit
 - ข้อความ error ใช้ `detail` ภาษาไทยจาก API ได้เลย
 - ล็อกเวอร์ชันแพ็กเกจแบบตายตัว และรัน `npm audit` ก่อนอัปเดต
-- ตรวจด้วย `npm run typecheck` และ `npm run build` ก่อน commit
+- ตรวจด้วย `npm test`, `npm run typecheck` และ `npm run build` ก่อน commit
+- แนวทาง UX อยู่ใน D92: ปุ่มหลักปุ่มเดียวต่อรายการ, ยืนยันด้วย `useConfirm()`, แจ้งผลด้วย `useAction()`/`useToast()`, วันที่ใช้ `thdate()`
