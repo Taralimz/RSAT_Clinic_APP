@@ -1,6 +1,7 @@
 import ipaddress
 
 from django.conf import settings
+from django.http import JsonResponse
 from django.shortcuts import redirect
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -61,7 +62,10 @@ class TwoFactorRequiredMiddleware:
 
     def __call__(self, request):
         user = request.user
+        api = request.path.startswith("/api/")
         if user.is_authenticated and user.must_change_password:
+            if api:
+                return _api_refusal("ต้องเปลี่ยนรหัสผ่านชั่วคราวก่อน", "password_change_required")
             if request.path not in PASSWORD_CHANGE_ALLOWED_PATHS:
                 return redirect("password_change")
             return self.get_response(request)
@@ -69,6 +73,13 @@ class TwoFactorRequiredMiddleware:
             f"/{settings.STATIC_URL.lstrip('/')}"
         )
         if user.is_authenticated and not user.is_verified() and not exempt:
+            if api:
+                return _api_refusal("ต้องยืนยันตัวตน 2 ขั้นก่อน", "two_factor_required")
             enrolled = TOTPDevice.objects.filter(user=user, confirmed=True).exists()
             return redirect("two_factor_verify" if enrolled else "two_factor_setup")
         return self.get_response(request)
+
+
+def _api_refusal(message, code):
+    """The API answers with JSON the frontend can act on, never with a redirect."""
+    return JsonResponse({"detail": message, "code": code}, status=401)

@@ -5,7 +5,9 @@
 สถาปัตยกรรม: Client-Centric Modular ตาม docs/architecture.md ผู้รับบริการเป็นแกนกลาง บริการแต่ละประเภทเป็น Service Module ที่เปิดปิดได้
 
 ## Stack
-- Django 5 + PostgreSQL + HTMX (ไม่ทำ SPA), Django Admin สำหรับงานหลังบ้าน
+- Backend: Django 5 + PostgreSQL และ REST API ที่ `/api/v1/` (Django REST Framework) ซึ่งเรียก service layer เท่านั้น
+- Frontend ใหม่: Next.js + TypeScript ใน `frontend/` อยู่โดเมนเดียวกับ Backend ใช้ session cookie ของ Django (ไม่เก็บ token ในเบราว์เซอร์) หน้า Django template เดิมใช้ต่อระหว่างย้ายทีละหน้า (D91)
+- Django Admin สำหรับงานหลังบ้าน
 - SurveyJS Form Library สำหรับฟอร์มโครงการ, json-logic สำหรับกฎ
 - Docker Compose, รายงานผ่าน Metabase (SQL views)
 - UI ภาษาไทย, เขตเวลา Asia/Bangkok
@@ -20,6 +22,7 @@
 - ห้าม hard-code ชื่อชุดตรวจ ตัวเลือกผล หรือกลุ่ม KP ให้เก็บเป็นข้อมูลตั้งค่า
 - เพศกำเนิด, อัตลักษณ์ทางเพศ และ KP เป็น 3 ฟิลด์แยกกัน
 - ห้ามสร้างทะเบียนผู้รับบริการซ้ำใน Module ทุก Module อ้างอิง client เดียวกัน
+- API ทุก endpoint ต้องเรียก service layer และผ่านสิทธิ์ การกรองสาขา และ audit เหมือนหน้าเว็บ ห้าม query ข้ามสิทธิ์ใน view หรือ serializer และห้ามส่ง PII ออกทาง API โดยไม่ผ่านช่องทางเปิดดูที่บันทึก audit
 - Module ใน modules/ ห้าม import กันเอง และ Core/Shared ห้าม import Module ให้สื่อสารผ่าน core.events
 
 ## วิธีทำงาน

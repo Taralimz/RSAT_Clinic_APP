@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
-from django.urls import path
+from django.urls import include, path
 from django.views.generic import RedirectView
 
 from client360 import views as client360_views
@@ -21,6 +21,7 @@ from reports import views as report_views
 from visits import views as visit_views
 
 urlpatterns = [
+    path("api/v1/", include("api.urls")),
     path("", home, name="home"),
     path("login/", RsatLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),

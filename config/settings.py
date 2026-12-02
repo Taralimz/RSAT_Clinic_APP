@@ -33,6 +33,8 @@ INSTALLED_APPS = [
     "django_otp",
     "django_otp.plugins.otp_totp",
     "django_otp.plugins.otp_static",
+    "rest_framework",
+    "drf_spectacular",
     "core",
     "rules",
     "clients",
@@ -40,6 +42,7 @@ INSTALLED_APPS = [
     "lab",
     "followup",
     "reports",
+    "api",
     "modules.testing",
 ]
 
@@ -120,6 +123,31 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# REST API (D91): Django session and CSRF only, verified staff only, no CORS.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["api.auth.StaffSession"],
+    "DEFAULT_PERMISSION_CLASSES": ["api.auth.IsVerifiedStaff"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "api.core.handle_exception",
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.UserRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {"user": "600/min"},
+    "UNAUTHENTICATED_USER": "django.contrib.auth.models.AnonymousUser",
+}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "RSAT Clinic API",
+    "VERSION": "1",
+    "SERVE_PERMISSIONS": ["api.auth.IsVerifiedStaff"],
+    "SERVE_AUTHENTICATION": ["api.auth.StaffSession"],
+}
+# The new frontend reaches Django through a proxy on another port in development.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # design.md section 10: sign out after 15 idle minutes.

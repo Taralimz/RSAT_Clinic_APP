@@ -190,9 +190,26 @@ Module ส่ง event ผ่าน `core.events.publish(...)` ซึ่งบ�
 
 ## 7. Interface และ API
 
-- **ภายใน:** ฟังก์ชันใน `services.py` ของแต่ละ app คือ interface หลัก ตรวจสิทธิ์และกฎในชั้นนี้ ทั้งหน้า HTMX และ API เรียกชั้นนี้ชั้นเดียว
+- **ภายใน:** ฟังก์ชันใน `services.py` ของแต่ละ app คือ interface หลัก ตรวจสิทธิ์และกฎในชั้นนี้ ทั้งหน้า Django template, REST API และ Frontend ใหม่เรียกชั้นนี้ชั้นเดียว
 - **ภายนอก (API-first):** เพิ่ม REST API (Django REST Framework) ที่ `/api/v1/` ซึ่งเรียก service layer ตัวเดียวกัน เริ่มจากอ่านข้อมูลสำหรับการเชื่อมต่อ (หัวข้อ 11 ของ design.md) ทุก endpoint ต้องผ่านสิทธิ์, การกรองสาขา และ audit แบบเดียวกับหน้าเว็บ
-- ยังคงหลัก "ไม่ทำ SPA" ใน CLAUDE.md
+- **Frontend ใหม่ (D91):** Next.js + TypeScript ใน `frontend/` เรียก `/api/v1/` ผ่าน reverse proxy โดเมนเดียวกัน จึงใช้ session cookie, CSRF และ 2FA ของ Django ได้ตรง ๆ ปิด CORS หน้าเข้าระบบและ 2FA ยังเป็นของ Django ย้ายหน้าทีละหน้า หน้าเดิมใช้ต่อจนหน้าใหม่แทนได้ครบ
+- **ระบบภายนอก (F4):** ช่องทาง `/api/ext/v1/` แยกต่างหาก ใช้ API key ต่อระบบ จำกัดขอบเขตและสาขา audit ทุก request ไม่ใช้ session ของคน
+
+```text
+เบราว์เซอร์ ─► reverse proxy (โดเมนเดียว)
+               ├─ /app/*     ─► Next.js (frontend/)
+               ├─ /api/v1/*  ─► Django REST Framework ─► service layer
+               └─ อื่น ๆ      ─► Django (เข้าระบบ, 2FA, หน้าเดิมระหว่างย้าย)
+ระบบภายนอก ─► /api/ext/v1/* (API key)
+```
+
+| ขั้น | งาน |
+| --- | --- |
+| F0 | เอกสาร: CLAUDE.md, ข้อนี้, D91 |
+| F1 | DRF + `/api/v1/` ชุดแรก (ผู้ใช้/สาขา, ผู้รับบริการ, โปรไฟล์, คิว, รอบบริการ), OpenAPI, เทสต์สิทธิ์และสาขา |
+| F2 | `frontend/` Next.js: กระดานคิว, ค้นหาและโปรไฟล์ผู้รับบริการ, ลงทะเบียน |
+| F3 | ย้ายหน้าที่เหลือ แล้วลบ template ที่ถูกแทน |
+| F4 | `/api/ext/v1/` สำหรับระบบภายนอก (LINE, สปสช./NAP) และ webhook จาก `domain_event` |
 
 ## 8. Client 360 และช่องทางเข้า
 

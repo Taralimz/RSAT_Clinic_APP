@@ -5,12 +5,11 @@ from core.modules import usable_modules
 from core.permissions import FULL, Perm, has_permission_at_any_site, site_levels
 
 
-def nav(request):
-    """Menu visibility only. Permissions are enforced in services, not here."""
-    base = {"demo_mode": settings.DEBUG}
-    if not request.user.is_authenticated:
-        return base
-    site = getattr(request, "site", None) or get_current_site(request)
+def nav_flags(site):
+    """What the menu may show for the actor. Pages and the API share this.
+
+    Menu visibility only: permissions are enforced in services, not here.
+    """
     flags = {
         "clients": bool(
             site_levels(Perm.CLIENT_LIST) or site_levels(Perm.CLIENT_LIST_UIC_ONLY)
@@ -28,12 +27,18 @@ def nav(request):
         "sites": has_permission_at_any_site(Perm.SYSTEM_MANAGE),
         "modules": _modules(site),
     }
-    flags["settings"] = any(
-        flags[key] for key in ("facilities", "audit", "staff", "sites")
-    )
+    flags["settings"] = any(flags[key] for key in ("facilities", "audit", "staff", "sites"))
+    return flags
+
+
+def nav(request):
+    base = {"demo_mode": settings.DEBUG}
+    if not request.user.is_authenticated:
+        return base
+    site = getattr(request, "site", None) or get_current_site(request)
     return {
         **base,
-        "nav": flags,
+        "nav": nav_flags(site),
         "current_site": site,
         "many_sites": accessible_sites().count() > 1,
     }

@@ -85,7 +85,7 @@ flowchart TB
 
 | ชั้น | ทางเลือก (ปรับสำหรับผู้พัฒนาคนเดียว) | เหตุผล |
 | --- | --- | --- |
-| หน้าจอ | Django templates + HTMX (ไม่ทำ SPA) | ภาษาเดียวทั้งระบบ ไม่ต้องดูแล Frontend แยก |
+| หน้าจอ | Next.js + TypeScript เรียก REST API ของ Django (เปลี่ยนจาก Django templates + HTMX ตาม D91) | หน้าตาทันสมัยและใช้ API ชุดเดียวกับระบบภายนอก |
 | Backend | Django + Django Admin | มีระบบผู้ใช้ สิทธิ์ หน้า Admin และไลบรารี Audit log พร้อมใช้ |
 | ฐานข้อมูล | PostgreSQL | ตารางเชิงสัมพันธ์ + JSONB; 32,000 เคสต่อปีถือว่าเล็ก |
 | Form engine | SurveyJS Form Library (ฟรี) ฝังในหน้า Django | นิยามฟอร์มเป็น JSON; ตัวสร้างฟอร์มแบบลากวาง (Creator) เสียเงิน ระยะแรกใช้แม่แบบ JSON ได้ |
