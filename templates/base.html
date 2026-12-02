@@ -10,7 +10,7 @@
 </head>
 <body>
   <a class="skip-link" href="#content">ข้ามไปเนื้อหา</a>
-  {% if demo_mode %}<div class="demo-banner" role="note">ระบบทดลอง ใช้ข้อมูลสมมติเท่านั้น ห้ามกรอกข้อมูลผู้รับบริการจริง</div>{% endif %}
+  {% if demo_mode %}<div class="demo-banner" role="note">ระบบทดลอง ใช้ข้อมูลสมมติเท่านั้น ห้ามกรอกข้อมูลผู้รับบริการจริง{% if skip_2fa %} · <strong>กำลังข้าม 2FA (เฉพาะเครื่องพัฒนา)</strong>{% endif %}</div>{% endif %}
   <header class="topbar">
     <div class="topbar-inner">
       <a class="brand" href="{% url 'home' %}">RSAT Clinic<small>ระบบคลินิกฟ้าสีรุ้ง</small></a>

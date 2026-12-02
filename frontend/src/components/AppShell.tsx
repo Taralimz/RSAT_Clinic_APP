@@ -194,7 +194,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <FeedbackProvider>
       <div className="min-h-screen pb-20 md:pb-0">
         <div className="bg-amber-50 px-4 py-1 text-center text-xs text-amber-900 print:hidden">
-          หน้าตาใหม่ (ทดลอง) · ใช้ข้อมูลสมมติเท่านั้น · <a className="underline" href="/queue/">ใช้หน้าเดิม</a>
+          หน้าตาใหม่ (ทดลอง) · ใช้ข้อมูลสมมติเท่านั้น
+          {me?.dev_skip_2fa && <strong> · กำลังข้าม 2FA (เฉพาะเครื่องพัฒนา)</strong>}
+          {" · "}<a className="underline" href="/queue/">ใช้หน้าเดิม</a>
         </div>
         <header className="sticky top-0 z-20 bg-brand-600 text-white shadow print:hidden">
           <div className="flex items-center gap-3 px-4 py-2.5">

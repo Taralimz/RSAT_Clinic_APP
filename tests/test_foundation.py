@@ -15,8 +15,8 @@ PRINT_SETTINGS = (
 )
 
 
-def load_settings_without(name):
-    env = {key: value for key, value in os.environ.items() if key != name}
+def load_settings_without(*names):
+    env = {key: value for key, value in os.environ.items() if key not in names}
     return subprocess.run(
         [sys.executable, "-c", PRINT_SETTINGS],
         capture_output=True,
@@ -52,7 +52,8 @@ def test_startup_fails_without_pii_keys(name):
 
 
 def test_debug_is_off_and_cookies_secure_by_default():
-    result = load_settings_without("DJANGO_DEBUG")
+    # Defaults: the development-only 2FA skip (D93) is not part of them.
+    result = load_settings_without("DJANGO_DEBUG", "DJANGO_DEV_SKIP_2FA")
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "False True"
 

@@ -6,6 +6,7 @@ No view reads identifying data: PII stays behind the audited reveal page.
 """
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.http import Http404
@@ -92,6 +93,7 @@ def me(request):
         "site": _site_json(site),
         "sites": [_site_json(s) for s in accessible_sites()],
         "menu": flags,
+        "dev_skip_2fa": bool(settings.DEBUG and getattr(settings, "DEV_SKIP_2FA", False)),
     })
 
 

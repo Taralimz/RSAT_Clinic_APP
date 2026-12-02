@@ -7,6 +7,7 @@ export type Option = { code: string; label: string };
 export type Me = {
   username: string;
   full_name: string;
+  dev_skip_2fa: boolean;
   site: Site | null;
   sites: Site[];
   menu: {

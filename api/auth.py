@@ -6,6 +6,8 @@ views module, so this file must not import rest_framework.views.
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import BasePermission
 
+from core.auth import second_factor_passed
+
 
 class StaffSession(SessionAuthentication):
     """Django session with CSRF checks. Answers 401 instead of 403 when signed out,
@@ -24,7 +26,6 @@ class IsVerifiedStaff(BasePermission):
         user = request.user
         return bool(
             user
-            and user.is_authenticated
-            and user.is_verified()
+            and second_factor_passed(user)
             and not getattr(user, "must_change_password", False)
         )

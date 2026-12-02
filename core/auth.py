@@ -1,6 +1,7 @@
 """Login lockout, login audit events and 2FA reset."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.backends import ModelBackend
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
 from django.core.exceptions import PermissionDenied
@@ -15,6 +16,19 @@ from core import audit
 from core.context import get_actor_id
 from core.models import User, UserSite
 from core.permissions import FULL, Perm, site_levels
+
+def second_factor_passed(user):
+    """True when the user has passed 2FA in this session.
+
+    With DEV_SKIP_2FA (development only, D93) a signed-in user counts as passed.
+    Every check of 2FA goes through here so none can be missed.
+    """
+    if not user.is_authenticated:
+        return False
+    if getattr(settings, "DEV_SKIP_2FA", False) and settings.DEBUG:
+        return True
+    return user.is_verified()
+
 
 MAX_FAILED_LOGINS = 5
 LOCK_DURATION = timedelta(minutes=15)

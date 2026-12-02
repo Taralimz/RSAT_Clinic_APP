@@ -5,6 +5,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from core.auth import second_factor_passed
 from core.context import actor_context, site_scope
 from core.models import accessible_site_ids
 
@@ -43,7 +44,7 @@ class RequestContextMiddleware:
 
     def __call__(self, request):
         user = request.user
-        verified = user.is_authenticated and user.is_verified()
+        verified = second_factor_passed(user)
         actor_id = user.pk if verified else None
         site_ids = accessible_site_ids(actor_id) if verified else frozenset()
         with actor_context(actor_id, client_ip(request)), site_scope(site_ids):
@@ -72,7 +73,7 @@ class TwoFactorRequiredMiddleware:
         exempt = request.path in TWO_FACTOR_EXEMPT_PATHS or request.path.startswith(
             f"/{settings.STATIC_URL.lstrip('/')}"
         )
-        if user.is_authenticated and not user.is_verified() and not exempt:
+        if user.is_authenticated and not second_factor_passed(user) and not exempt:
             if api:
                 return _api_refusal("ต้องยืนยันตัวตน 2 ขั้นก่อน", "two_factor_required")
             enrolled = TOTPDevice.objects.filter(user=user, confirmed=True).exists()

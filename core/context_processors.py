@@ -32,7 +32,7 @@ def nav_flags(site):
 
 
 def nav(request):
-    base = {"demo_mode": settings.DEBUG}
+    base = {"demo_mode": settings.DEBUG, "skip_2fa": settings.DEBUG and getattr(settings, "DEV_SKIP_2FA", False)}
     if not request.user.is_authenticated:
         return base
     site = getattr(request, "site", None) or get_current_site(request)

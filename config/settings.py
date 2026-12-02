@@ -17,6 +17,11 @@ def required_env(name):
 SECRET_KEY = required_env("DJANGO_SECRET_KEY")
 # DEBUG is off unless explicitly enabled.
 DEBUG = os.environ.get("DJANGO_DEBUG", "false").lower() == "true"
+# Development convenience only (D93): sign in with a password alone. Refused
+# outright when DEBUG is off, so a production server cannot start with it.
+DEV_SKIP_2FA = os.environ.get("DJANGO_DEV_SKIP_2FA", "false").lower() == "true"
+if DEV_SKIP_2FA and not DEBUG:
+    raise ImproperlyConfigured("DJANGO_DEV_SKIP_2FA is for development only and needs DJANGO_DEBUG=true")
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")

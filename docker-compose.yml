@@ -24,6 +24,9 @@ services:
     environment:
       # The new frontend (D91) serves pages on port 3000 and proxies to Django.
       DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      # Development only (D93): password sign-in without 2FA. Settings refuse it
+      # unless DJANGO_DEBUG=true. Remove this line to test the real 2FA flow.
+      DJANGO_DEV_SKIP_2FA: "true"
     volumes:
       - .:/app
     ports:
