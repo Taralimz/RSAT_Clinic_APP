@@ -1,10 +1,11 @@
 """Service sessions, visits and the queue."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional
 
 from django.db import IntegrityError, transaction
 from django.db.models import Max
+from django.urls import reverse
 from django.utils import timezone
 
 from clients.models import Client
@@ -12,12 +13,10 @@ from clients.services import nickname_visible_ids
 from core.context import get_actor_id, site_scope
 from core.events import publish
 from core.models import ChoiceOption
-from core.modules import get_spec
+from core.modules import available_modules, get_spec
 from core.permissions import Perm, require_site_permission
-from visits.models import RiskAssessment, ServiceRecord, ServiceSession, Visit, VisitEvent
+from visits.models import ServiceRecord, ServiceSession, Visit, VisitEvent
 
-# Visits in these states must be moved on, or marked as left, before a session closes.
-BLOCKS_SESSION_CLOSE = (Visit.Status.REGISTRATION, Visit.Status.PRETEST, Visit.Status.SPECIMEN)
 
 
 class VisitError(Exception):
@@ -29,7 +28,20 @@ class QueueEntry:
     visit: Visit
     nickname: str
     entered_at: datetime
-    next_status: Optional[str]
+    record: Optional[ServiceRecord] = None
+    next_step: Optional[str] = None
+    next_label: str = ""
+    link_label: str = ""
+    link_url: str = ""
+    can_finish: bool = False
+
+
+@dataclass
+class QueueColumn:
+    key: str
+    title: str
+    group: str = ""
+    entries: list = field(default_factory=list)
 
 
 def open_session(site, kind, location_name="", latitude=None, longitude=None):
@@ -59,12 +71,26 @@ def close_session(session):
         session = ServiceSession.objects.select_for_update().get(pk=session.pk)
         if not session.is_open:
             raise VisitError("รอบนี้ปิดไปแล้ว")
-        if session.visits.filter(status__in=BLOCKS_SESSION_CLOSE).exists():
+        if any(not _may_outlive_session(visit) for visit in session.visits.exclude(
+            status__in=Visit.FINISHED
+        )):
             raise VisitError("ยังมีเคสที่ยังไม่ถึงขั้นรอผล ให้ส่งต่อหรือบันทึกว่าออกก่อนรับบริการก่อน")
         session.closed_at = timezone.now()
         session.closed_by_id = get_actor_id()
         session.save()
     return session
+
+
+def _may_outlive_session(visit):
+    """True when every open service of the visit is only waiting, such as for results."""
+    records = list(_live_records(visit).filter(status=ServiceRecord.Status.IN_PROGRESS))
+    if not records:
+        return False
+    for record in records:
+        spec = get_spec(record.module.code)
+        if spec is None or record.step not in spec.steps_after_session:
+            return False
+    return True
 
 
 def _record_event(visit):
@@ -95,7 +121,7 @@ def start_visit(client_id, session, source, source_detail=""):
                 site_id=session.site_id,
                 client=client,
                 session=session,
-                status=Visit.Status.REGISTRATION,
+                status=Visit.Status.WAITING,
                 source=source,
                 source_detail=source_detail.strip(),
             )
@@ -106,50 +132,36 @@ def start_visit(client_id, session, source, source_detail=""):
 
 
 def move_visit(visit_id, target, pending_results_note=""):
-    """Move to the next step, or mark as left. No skipping and no going back.
+    """Finish the encounter, or mark the client as left. Steps move with move_step.
 
-    Finishing needs every confirmed result marked as told or not told. If some
-    results have not come back yet, a reason is required and kept on the visit.
+    Finishing needs at least one service, every open service at its last step, and
+    each module's before_close hook to agree. Pending results need a reason.
     """
+    if target not in Visit.FINISHED:
+        raise VisitError("จบ Visit หรือบันทึกว่าออกก่อนรับบริการได้เท่านั้น")
     with transaction.atomic():
         visit = Visit.objects.select_for_update().get(pk=visit_id)
         require_site_permission(Perm.QUEUE_MANAGE, visit.site_id)
         if visit.status in Visit.FINISHED:
             raise VisitError("Visit นี้จบแล้ว")
-        if target != Visit.Status.LEFT and target != visit.next_status():
-            raise VisitError("เลื่อนสถานะได้ทีละขั้นตามลำดับเท่านั้น")
-        if target == Visit.Status.SPECIMEN:
-            if not _ready_for_specimen(visit):
-                raise VisitError("ต้องบันทึก Pre-test และเลือกรายการตรวจอย่างน้อย 1 รายการก่อน")
-        if target == Visit.Status.WAITING_RESULT:
-            from lab.workflow import all_orders_have_specimens
-
-            if not all_orders_have_specimens(visit):
-                raise VisitError("ต้องบันทึกตัวอย่างให้ครบทุกรายการตรวจก่อน")
-        if target == Visit.Status.POSTTEST:
-            from lab.workflow import has_confirmed_result
-
-            if not has_confirmed_result(visit):
-                raise VisitError("ต้องมีผลที่ยืนยันแล้วอย่างน้อย 1 รายการก่อน Post-test")
         if target == Visit.Status.DONE:
+            if visit.status != Visit.Status.IN_SERVICE:
+                raise VisitError("ต้องเริ่มบริการอย่างน้อย 1 รายการก่อนจบ Visit")
+            _check_last_steps(visit)
             pending = _check_services_can_close(visit, pending_results_note)
             visit.pending_results_note = pending_results_note.strip() if pending else ""
-        if target in Visit.FINISHED:
-            _close_service_records(visit, target)
+        _close_service_records(visit, target)
         visit.status = target
         visit.save()
         _record_event(visit)
     return visit
 
 
-def _ready_for_specimen(visit):
-    """Specimen collection needs Pre-test and at least one test ordered."""
-    from lab.models import LabOrder
-
-    return (
-        RiskAssessment.objects.filter(visit=visit).exists()
-        and LabOrder.objects.filter(visit=visit).exists()
-    )
+def _check_last_steps(visit):
+    for record in _live_records(visit).filter(status=ServiceRecord.Status.IN_PROGRESS):
+        spec = get_spec(record.module.code)
+        if spec is not None and spec.steps and record.step != spec.steps[-1][0]:
+            raise VisitError(f"บริการ{record.module.name}ยังไม่ถึงขั้นสุดท้าย")
 
 
 def _live_records(visit):
@@ -195,7 +207,11 @@ def _close_service_records(visit, target):
 
 
 def queue(site):
-    """Unfinished visits at a site, including waiting results from closed sessions."""
+    """Board columns for unfinished visits, including those waiting for results.
+
+    First the clients waiting to be sent to a service, then one column per step of
+    each module the site offers, then visits whose services are all finished.
+    """
     require_site_permission(Perm.QUEUE_MANAGE, site.pk)
     visits = list(
         Visit.objects.filter(site=site)
@@ -205,17 +221,64 @@ def queue(site):
         .order_by("entered_at")
     )
     named = nickname_visible_ids([visit.client_id for visit in visits])
-    entries = {status: [] for status in Visit.FLOW if status != Visit.Status.DONE}
+    waiting = QueueColumn("waiting", "รอเลือกบริการ")
+    ready = QueueColumn("ready", "บริการเสร็จแล้ว รอจบ Visit")
+    columns = {}
+    for module in available_modules(site.pk).order_by("sort_order", "pk"):
+        spec = get_spec(module.code)
+        for code, label in spec.steps or (("", "กำลังให้บริการ"),):
+            key = f"{module.code}:{code}"
+            columns[key] = QueueColumn(key, label, group=module.name)
+
+    records = {}
+    for record in (
+        ServiceRecord.objects.filter(encounter__in=visits, status=ServiceRecord.Status.IN_PROGRESS)
+        .select_related("module")
+        .annotate(entered_at=Max("step_events__at"))
+        .order_by("entered_at", "pk")
+    ):
+        records.setdefault(record.encounter_id, []).append(record)
+
     for visit in visits:
-        entries[visit.status].append(
-            QueueEntry(
-                visit=visit,
-                nickname=visit.client.nickname if visit.client_id in named else "",
-                entered_at=visit.entered_at,
-                next_status=visit.next_status(),
-            )
-        )
-    return entries
+        nickname = visit.client.nickname if visit.client_id in named else ""
+        open_records = records.get(visit.pk, [])
+        if visit.status == Visit.Status.WAITING:
+            waiting.entries.append(QueueEntry(visit, nickname, visit.entered_at))
+            continue
+        if not open_records:
+            ready.entries.append(QueueEntry(visit, nickname, visit.entered_at, can_finish=True))
+            continue
+        for record in open_records:
+            column = columns.get(f"{record.module.code}:{record.step}")
+            if column is None:
+                # The site turned the module off while this visit was open.
+                ready.entries.append(QueueEntry(visit, nickname, visit.entered_at, record=record))
+                continue
+            column.entries.append(_record_entry(visit, nickname, record))
+    columns_list = [waiting, *columns.values(), ready]
+    for column in columns_list:
+        column.entries.sort(key=lambda entry: entry.entered_at or timezone.now())
+    return columns_list
+
+
+def _record_entry(visit, nickname, record):
+    spec = get_spec(record.module.code)
+    next_step = spec.next_step(record.step)
+    link_label, link_url = "", ""
+    if record.step in spec.step_links:
+        link_label, url_name = spec.step_links[record.step]
+        link_url = reverse(url_name, args=[visit.pk])
+    return QueueEntry(
+        visit,
+        nickname,
+        record.entered_at or visit.entered_at,
+        record=record,
+        next_step=next_step,
+        next_label=spec.step_label(next_step) if next_step else "",
+        link_label=link_label,
+        link_url=link_url,
+        can_finish=next_step is None,
+    )
 
 
 def unfinished_visit(client_id):

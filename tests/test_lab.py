@@ -31,10 +31,11 @@ from lab.workflow import (
     report_results,
 )
 from rules.models import Rule
-from tests.lab_helpers import choice_test, collect, confirm, lab_users, report, staff
+from tests.lab_helpers import choice_test, collect, confirm, lab_users, report, staff, to_step
 from visits.models import ServiceSession, Visit
 from modules.testing.pretest import save_pretest
-from visits.services import VisitError, move_visit, open_session, start_visit
+from modules.testing.pretest import testing_record as record_of
+from visits.services import VisitError, open_session, start_visit
 
 S = Visit.Status
 RULE = "fictional_three_step"
@@ -91,9 +92,9 @@ def visit_at_specimen(site, counselor, tests):
         client = register_client(PERSON, site)
         session = open_session(site, ServiceSession.Kind.FIXED)
         visit = start_visit(client.pk, session, "walk_in")
-        move_visit(visit.pk, S.PRETEST)
+        to_step(visit, "pretest")
         save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[t.pk for t in tests])
-        return move_visit(visit.pk, S.SPECIMEN)
+        return to_step(visit, "specimen")
 
 
 @pytest.fixture
@@ -129,6 +130,25 @@ def test_specimen_only_at_specimen_step(in_site, hiv_visit):
         record_specimen(hiv_visit.pk, "venous_blood", timezone.now())
 
 
+def test_specimen_blocked_before_specimen_step_and_worklist_follows_step(
+    in_site, site_a, counselor, plain_test, login_as
+):
+    with actor_context(counselor.pk):
+        client = register_client(PERSON, site_a)
+        visit = start_visit(client.pk, open_session(site_a, ServiceSession.Kind.FIXED), "walk_in")
+        to_step(visit, "pretest")
+        save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[plain_test.pk])
+    reporter, _ = lab_users(site_a)
+    with actor_context(reporter.pk), pytest.raises(LabError, match="ขั้นเจาะเลือด"):
+        record_specimen(visit.pk, "venous_blood", timezone.now())
+    page = login_as(reporter)
+    assert client.uic not in page.get("/lab/").content.decode()
+    with actor_context(counselor.pk):
+        to_step(visit, "specimen")
+    assert client.uic in page.get("/lab/").content.decode()
+    assert collect(visit).visit == visit
+
+
 @pytest.mark.parametrize("offset", [timedelta(minutes=5), -timedelta(days=1)])
 def test_collection_time_must_be_real(in_site, site_a, counselor, plain_test, offset):
     visit = visit_at_specimen(site_a, counselor, [plain_test])
@@ -153,7 +173,7 @@ def test_counselor_cannot_record_specimen(in_site, site_a, counselor, plain_test
 def test_visit_needs_specimen_before_waiting_result(in_site, site_a, counselor, plain_test):
     visit = visit_at_specimen(site_a, counselor, [plain_test])
     with actor_context(counselor.pk), pytest.raises(VisitError):
-        move_visit(visit.pk, S.WAITING_RESULT)
+        to_step(visit, "waiting_result")
 
 
 # Reporting
@@ -462,12 +482,13 @@ def test_reception_cannot_see_results(hiv_visit, site_a):
 
 def test_posttest_needs_a_confirmed_result(hiv_order, hiv_visit, counselor):
     with actor_context(counselor.pk):
-        move_visit(hiv_visit.pk, S.WAITING_RESULT)
+        to_step(hiv_visit, "waiting_result")
         with pytest.raises(VisitError):
-            move_visit(hiv_visit.pk, S.POSTTEST)
+            to_step(hiv_visit, "posttest")
     confirm(report(hiv_order, {"a1": "nonreactive"}))
     with actor_context(counselor.pk):
-        assert move_visit(hiv_visit.pk, S.POSTTEST).status == S.POSTTEST
+        to_step(hiv_visit, "posttest")
+        assert record_of(hiv_visit).step == "posttest"
 
 
 def test_catalog_rule_link_must_be_an_interpretation_rule(site_a, live_rule, plain_test):

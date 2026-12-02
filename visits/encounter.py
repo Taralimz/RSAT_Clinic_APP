@@ -8,8 +8,9 @@ from django.utils import timezone
 
 from core.events import publish
 from core.models import ServiceModule
-from core.modules import require_module
-from visits.models import ServiceEpisode, ServiceRecord, Visit
+from core.modules import available_modules, get_spec, require_module
+from core.permissions import Perm, require_site_permission
+from visits.models import ServiceEpisode, ServiceRecord, ServiceStepEvent, Visit, VisitEvent
 from visits.services import VisitError
 
 R = ServiceRecord.Status
@@ -41,41 +42,110 @@ def _active_episode(client_id, module, site_id, started_on):
     return episode
 
 
+def _locked_encounter(encounter_id):
+    encounter = Visit.objects.select_for_update().filter(pk=encounter_id).first()
+    if encounter is None:
+        raise VisitError("ไม่พบ Encounter นี้")
+    if encounter.status in Visit.FINISHED:
+        raise VisitError("Encounter นี้จบแล้ว")
+    return encounter
+
+
+def _enter_step(record, step):
+    record.step = step
+    record.save()
+    ServiceStepEvent.objects.create(
+        site_id=record.site_id, service_record=record, step=step, at=timezone.now()
+    )
+
+
+def _start_record(encounter, module, spec):
+    if ServiceRecord.objects.filter(encounter=encounter, module=module).exclude(
+        status=R.CANCELLED
+    ).exists():
+        raise VisitError("เพิ่มบริการนี้ใน Encounter นี้แล้ว")
+    episode = None
+    if module.kind == ServiceModule.Kind.CONTINUOUS:
+        episode = _active_episode(
+            encounter.client_id, module, encounter.site_id, timezone.localdate()
+        )
+    record = ServiceRecord.objects.create(
+        site_id=encounter.site_id,
+        encounter=encounter,
+        client_id=encounter.client_id,
+        module=module,
+        episode=episode,
+    )
+    if spec.steps:
+        _enter_step(record, spec.steps[0][0])
+    if encounter.status == Visit.Status.WAITING:
+        encounter.status = Visit.Status.IN_SERVICE
+        encounter.save()
+        VisitEvent.objects.create(
+            site_id=encounter.site_id, visit=encounter, status=encounter.status, at=timezone.now()
+        )
+    if spec.on_start is not None:
+        spec.on_start(record)
+    publish(
+        "service_record.started",
+        site_id=record.site_id,
+        service_record_id=record.pk,
+        encounter_id=encounter.pk,
+        client_id=record.client_id,
+        module=module.code,
+    )
+    return record
+
+
 def add_service(encounter_id, module_code):
-    """Start one service in an encounter. Records are created only when needed."""
+    """Start one service in an encounter, by staff who record that module."""
     with transaction.atomic():
-        encounter = Visit.objects.select_for_update().filter(pk=encounter_id).first()
-        if encounter is None:
-            raise VisitError("ไม่พบ Encounter นี้")
+        encounter = _locked_encounter(encounter_id)
         module, spec = require_module(encounter.site_id, module_code)
-        if encounter.status in Visit.FINISHED:
-            raise VisitError("Encounter นี้จบแล้ว")
-        if ServiceRecord.objects.filter(encounter=encounter, module=module).exclude(
-            status=R.CANCELLED
-        ).exists():
-            raise VisitError("เพิ่มบริการนี้ใน Encounter นี้แล้ว")
-        episode = None
-        if module.kind == ServiceModule.Kind.CONTINUOUS:
-            episode = _active_episode(
-                encounter.client_id, module, encounter.site_id, timezone.localdate()
-            )
-        record = ServiceRecord.objects.create(
-            site_id=encounter.site_id,
-            encounter=encounter,
-            client_id=encounter.client_id,
-            module=module,
-            episode=episode,
+        return _start_record(encounter, module, spec)
+
+
+def start_service(encounter_id, module_code):
+    """Queue staff send a waiting client to a service (decision D73).
+
+    Only queue.manage is needed, as when the queue moved visits before R2b. The
+    module must still be offered at the site. Recording inside the service keeps
+    its own permission checks.
+    """
+    with transaction.atomic():
+        encounter = _locked_encounter(encounter_id)
+        require_site_permission(Perm.QUEUE_MANAGE, encounter.site_id)
+        module, spec = _offered_module(encounter.site_id, module_code)
+        return _start_record(encounter, module, spec)
+
+
+def _offered_module(site_id, code):
+    module = available_modules(site_id).filter(code=code).first()
+    if module is None:
+        raise VisitError("สาขานี้ไม่ได้เปิดบริการนี้")
+    return module, get_spec(code)
+
+
+def move_step(record_id, target):
+    """Move a service record to its next step. No skipping and no going back."""
+    with transaction.atomic():
+        record = (
+            ServiceRecord.objects.select_for_update()
+            .select_related("module", "encounter")
+            .filter(pk=record_id)
+            .first()
         )
-        if spec.on_start is not None:
-            spec.on_start(record)
-        publish(
-            "service_record.started",
-            site_id=record.site_id,
-            service_record_id=record.pk,
-            encounter_id=encounter.pk,
-            client_id=record.client_id,
-            module=module.code,
-        )
+        if record is None:
+            raise VisitError("ไม่พบรายการบริการนี้")
+        require_site_permission(Perm.QUEUE_MANAGE, record.site_id)
+        if record.status != R.IN_PROGRESS or record.encounter.status in Visit.FINISHED:
+            raise VisitError("รายการบริการนี้ไม่ได้อยู่ระหว่างให้บริการ")
+        _, spec = _offered_module(record.site_id, record.module.code)
+        if target != spec.next_step(record.step):
+            raise VisitError("เลื่อนขั้นได้ทีละขั้นตามลำดับเท่านั้น")
+        if spec.check_step is not None:
+            spec.check_step(record, target)
+        _enter_step(record, target)
         return record
 
 

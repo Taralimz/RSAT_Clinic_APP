@@ -13,7 +13,7 @@ from core.context import actor_context, site_scope
 from core.models import DomainEvent, ServiceModule, SiteServiceModule
 from core.modules import ModuleSpec, save_service_module, set_site_module
 from core.permissions import Perm
-from tests.lab_helpers import staff
+from tests.lab_helpers import staff, to_step
 from visits.encounter import add_service, cancel_service, complete_service, end_episode
 from visits.models import ServiceEpisode, ServiceRecord, ServiceSession, Visit
 from visits.services import VisitError, move_visit, open_session, start_visit
@@ -312,7 +312,7 @@ def test_pretest_opens_testing_record_and_links_orders(site_a, counselor):
     test = choice_test("fictional_r2")
     visit = new_encounter(site_a, counselor)
     with as_user(counselor, site_a):
-        move_visit(visit.pk, Visit.Status.PRETEST)
+        to_step(visit, "pretest")
         save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])
         save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])
         record = ServiceRecord.objects.get(encounter=visit)
@@ -328,7 +328,7 @@ def test_pretest_blocked_when_site_turned_testing_off(site_a, counselor):
     test = choice_test("fictional_r2")
     visit = new_encounter(site_a, counselor)
     with as_user(counselor, site_a):
-        move_visit(visit.pk, Visit.Status.PRETEST)
+        to_step(visit, "pretest")
         SiteServiceModule.objects.get(module__code="testing").delete()
         with pytest.raises(PermissionDenied):
             save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])

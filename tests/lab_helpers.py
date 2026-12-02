@@ -75,3 +75,16 @@ def confirm_all_orders(visit, raw="nonreactive"):
     for order in LabOrder.objects.filter(visit=visit):
         codes = order.test_type.assays.values_list("code", flat=True)
         confirm(report(order, {code: raw for code in codes}))
+
+
+def to_step(visit, step):
+    """Move the visit's testing service to a step through the queue, as the current actor."""
+    from modules.testing.pretest import testing_record
+    from visits.encounter import move_step, start_service
+
+    if step == "pretest":
+        start_service(visit.pk, "testing")
+    else:
+        move_step(testing_record(visit).pk, step)
+    visit.refresh_from_db()
+    return visit

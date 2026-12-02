@@ -16,6 +16,7 @@ from lab.models import Assay, LabOrder, ResultSet, Specimen
 from lab.workflow import (
     LabError,
     ReportedValue,
+    collecting_records,
     confirm_results,
     confirmed_results,
     preview,
@@ -23,7 +24,7 @@ from lab.workflow import (
     reject_results,
     report_results,
 )
-from visits.models import Visit
+from visits.models import ServiceRecord, Visit
 
 PRINT_SLIP = "print_result_slip"
 
@@ -43,7 +44,10 @@ def worklist(request):
     site = request.site
     _require_lab_access(site)
     context = {
-        "to_collect": Visit.objects.filter(site=site, status=Visit.Status.SPECIMEN)
+        "to_collect": Visit.objects.filter(
+            site=site,
+            pk__in=ServiceRecord.objects.filter(collecting_records()).values("encounter_id"),
+        )
         .select_related("client")
         .order_by("pk"),
         "to_report": LabOrder.objects.filter(

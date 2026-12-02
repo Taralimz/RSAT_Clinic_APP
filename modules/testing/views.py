@@ -12,7 +12,8 @@ from followup.services import FollowUpError, record_treatment
 from lab.models import LabOrder, ResultSet
 from modules.testing.forms import PretestForm
 from modules.testing.notification import outstanding, posttest_summary, record_notification
-from modules.testing.pretest import save_pretest
+from modules.testing.flow import POSTTEST, PRETEST
+from modules.testing.pretest import at_step, save_pretest, testing_record
 from visits.models import RiskAssessment, Visit
 from visits.services import VisitError
 
@@ -53,7 +54,7 @@ def pretest(request, visit_id):
             and assessment.window_end_date
             and assessment.window_end_date > timezone.localdate()
         ),
-        "editable": visit.status == Visit.Status.PRETEST,
+        "editable": at_step(testing_record(visit), PRETEST),
     }
     return render(request, "testing/pretest.html", context)
 
@@ -112,7 +113,7 @@ def posttest(request, visit_id):
         "can_notify": levels[Perm.RESULT_NOTIFY],
         "can_treat": levels[Perm.TREATMENT_RECORD],
         "can_link": levels[Perm.LINKAGE_MANAGE],
-        "can_finish": levels[Perm.QUEUE_MANAGE] and visit.status == Visit.Status.POSTTEST,
+        "can_finish": levels[Perm.QUEUE_MANAGE] and at_step(testing_record(visit), POSTTEST),
         "referrals": Referral.objects.filter(visit=visit),
         "appointments": Appointment.objects.filter(visit=visit).select_related("appointment_type"),
         "treatments": Treatment.objects.filter(visit=visit).select_related("created_by"),

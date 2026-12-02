@@ -8,7 +8,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 from core.current_site import site_required
 from core.models import ChoiceOption
 from core.permissions import Perm, require_site_permission
-from visits.models import ServiceSession, Visit
+from core.modules import available_modules
+from visits.encounter import move_step, start_service
+from visits.models import ServiceRecord, ServiceSession, Visit
 from visits.services import (
     VisitError,
     close_session,
@@ -65,7 +67,10 @@ def session_close(request, session_id):
 
 @site_required
 def queue_board(request):
-    context = {"columns": queue(request.site), "statuses": dict(Visit.Status.choices)}
+    context = {
+        "columns": queue(request.site),
+        "modules": available_modules(request.site.pk).order_by("sort_order", "pk"),
+    }
     return render(request, "visits/queue.html", context)
 
 
@@ -93,7 +98,7 @@ def visit_start(request, client_id):
 @require_POST
 def visit_move(request, visit_id):
     target = request.POST.get("to", "")
-    if target not in Visit.Status.values:
+    if target not in Visit.FINISHED:
         raise Http404
     try:
         move_visit(visit_id, target, request.POST.get("pending_results_note", "")[:500])
@@ -106,3 +111,31 @@ def visit_move(request, visit_id):
 
 def visit_sources():
     return ChoiceOption.objects.filter(group=ChoiceOption.Group.VISIT_SOURCE, is_active=True)
+
+
+def _visit_at_site(visit_id, site):
+    if not Visit.objects.filter(pk=visit_id, site=site).exists():
+        raise Http404
+
+
+@site_required
+@require_POST
+def service_start(request, visit_id):
+    _visit_at_site(visit_id, request.site)
+    try:
+        start_service(visit_id, request.POST.get("module", ""))
+    except VisitError as problem:
+        messages.error(request, str(problem))
+    return redirect("queue_board")
+
+
+@site_required
+@require_POST
+def service_step(request, record_id):
+    if not ServiceRecord.objects.filter(pk=record_id, site=request.site).exists():
+        raise Http404
+    try:
+        move_step(record_id, request.POST.get("to", ""))
+    except VisitError as problem:
+        messages.error(request, str(problem))
+    return redirect("queue_board")

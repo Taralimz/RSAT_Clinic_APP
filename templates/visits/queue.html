@@ -1,27 +1,37 @@
 {% extends "base.html" %}
-{% load lookup %}
 {% block title %}กระดานคิว{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
 {% block content %}
 <h1>กระดานคิว</h1>
 <p>หน้านี้รีเฟรชเองทุก 30 วินาที</p>
-{% for status, entries in columns.items %}
-<h2>{{ statuses|get_item:status }} ({{ entries|length }})</h2>
+{% for column in columns %}
+{% ifchanged column.group %}{% if column.group %}<h2>{{ column.group }}</h2>{% endif %}{% endifchanged %}
+<h3>{{ column.title }} ({{ column.entries|length }})</h3>
 <table>
-  {% for entry in entries %}
+  {% for entry in column.entries %}
   <tr>
     <td><a href="{% url 'client_detail' entry.visit.client_id %}">{{ entry.visit.client.uic }}</a> {{ entry.nickname }}</td>
     <td>รอ {{ entry.entered_at|timesince }}
-      {% if status == "pretest" %}<a href="{% url 'pretest' entry.visit.pk %}">บันทึก Pre-test</a>{% endif %}
-      {% if status == "specimen" %}<a href="{% url 'specimen_new' entry.visit.pk %}">บันทึกตัวอย่าง</a>{% endif %}
-      {% if status == "waiting_result" %}<a href="{% url 'visit_results' entry.visit.pk %}">ดูผล</a>{% endif %}
-      {% if status == "posttest" %}<a href="{% url 'posttest' entry.visit.pk %}">Post-test</a>{% endif %}</td>
+      {% if entry.link_url %}<a href="{{ entry.link_url }}">{{ entry.link_label }}</a>{% endif %}</td>
     <td>
+      {% if column.key == "waiting" %}
+      <form method="post" action="{% url 'service_start' entry.visit.pk %}">
+        {% csrf_token %}
+        {% for module in modules %}
+        <button type="submit" name="module" value="{{ module.code }}">เริ่ม {{ module.name }}</button>
+        {% empty %}สาขานี้ยังไม่ได้เปิดบริการ
+        {% endfor %}
+      </form>
+      {% endif %}
+      {% if entry.next_step %}
+      <form method="post" action="{% url 'service_step' entry.record.pk %}">
+        {% csrf_token %}
+        <button type="submit" name="to" value="{{ entry.next_step }}">ไป {{ entry.next_label }}</button>
+      </form>
+      {% endif %}
       <form method="post" action="{% url 'visit_move' entry.visit.pk %}">
         {% csrf_token %}
-        {% if entry.next_status %}
-        <button type="submit" name="to" value="{{ entry.next_status }}">ไป {{ statuses|get_item:entry.next_status }}</button>
-        {% endif %}
+        {% if entry.can_finish %}<button type="submit" name="to" value="done">จบ Visit</button>{% endif %}
         <button type="submit" name="to" value="left">ออกก่อนรับบริการ</button>
       </form>
     </td>

@@ -12,7 +12,8 @@ from lab.models import LabOrder, TestType
 from lab.services import save_test_type
 from visits.models import RiskAssessment, ServiceSession, Visit
 from modules.testing.pretest import save_pretest, window_end
-from visits.services import VisitError, move_visit, open_session, start_visit
+from tests.lab_helpers import to_step
+from visits.services import VisitError, open_session, start_visit
 
 S = Visit.Status
 PERSON = ClientIdentity(first_name="กมล", last_name="รักดี", birth_date=date(2000, 3, 5))
@@ -41,7 +42,7 @@ def visit_at_pretest(at_a, site_a):
     client = register_client(PERSON, site_a)
     session = open_session(site_a, ServiceSession.Kind.FIXED)
     visit = start_visit(client.pk, session, "walk_in")
-    return move_visit(visit.pk, S.PRETEST)
+    return to_step(visit, "pretest")
 
 
 def record(visit, tests, last_risk_date=None, kp="msm"):
@@ -122,7 +123,7 @@ def test_pretest_only_at_pretest_step(at_a, site_a, tests_14_and_30):
 
 def test_pretest_locked_after_moving_on(visit_at_pretest, tests_14_and_30):
     record(visit_at_pretest, tests_14_and_30)
-    move_visit(visit_at_pretest.pk, S.SPECIMEN)
+    to_step(visit_at_pretest, "specimen")
     with pytest.raises(VisitError):
         record(visit_at_pretest, tests_14_and_30[:1])
 
@@ -136,7 +137,7 @@ def test_only_counseling_roles_record_pretest(role, member, site_a, visit_at_pre
 
 def test_cannot_reach_specimen_without_pretest(visit_at_pretest):
     with pytest.raises(VisitError):
-        move_visit(visit_at_pretest.pk, S.SPECIMEN)
+        to_step(visit_at_pretest, "specimen")
 
 
 def test_cannot_reach_specimen_with_tests_removed(visit_at_pretest, tests_14_and_30):
@@ -144,7 +145,7 @@ def test_cannot_reach_specimen_with_tests_removed(visit_at_pretest, tests_14_and
     for order in LabOrder.objects.filter(visit=visit_at_pretest):
         order.delete()
     with pytest.raises(VisitError):
-        move_visit(visit_at_pretest.pk, S.SPECIMEN)
+        to_step(visit_at_pretest, "specimen")
 
 
 def test_window_change_affects_only_later_records(

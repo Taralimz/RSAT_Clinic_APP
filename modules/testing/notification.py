@@ -4,9 +4,9 @@ from django.utils import timezone
 
 from core.events import publish
 from core.permissions import Perm, require_site_permission
-from followup.models import ResultNotification
 from followup.services import FollowUpError
 from lab.models import Diagnosis, LabOrder, ResultSet
+from modules.testing.models import ResultNotification
 from visits.services import VisitError
 
 

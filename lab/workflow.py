@@ -6,11 +6,12 @@ from typing import Optional
 
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from core.context import get_actor_id
 from core.models import ChoiceOption, Site, User
+from core.modules import get_spec, registered_codes
 from core.permissions import Perm, require_site_permission
 from lab.models import (
     Assay,
@@ -25,7 +26,7 @@ from lab.models import (
 from rules.logic import InvalidRule, RuleEvaluationError, RuleInputMissing
 from rules.models import RuleResultNotAllowed
 from rules.services import NoActiveRule, evaluate_rule
-from visits.models import Visit
+from visits.models import ServiceRecord, Visit
 
 
 class LabError(Exception):
@@ -54,7 +55,7 @@ def record_specimen(visit_id, method, collected_at):
     with transaction.atomic():
         visit = Visit.objects.select_for_update().select_related("site").get(pk=visit_id)
         require_site_permission(Perm.LAB_REPORT, visit.site_id)
-        if visit.status != Visit.Status.SPECIMEN:
+        if not ServiceRecord.objects.filter(collecting_records(), encounter=visit).exists():
             raise LabError("บันทึกตัวอย่างได้เฉพาะเคสที่อยู่ในขั้นเจาะเลือด")
         if not ChoiceOption.objects.filter(
             group=ChoiceOption.Group.SPECIMEN_METHOD, code=method, is_active=True
@@ -76,6 +77,16 @@ def record_specimen(visit_id, method, collected_at):
             order.specimen = specimen
             order.save()
     return specimen
+
+
+def collecting_records():
+    """Filter for in-progress service records at their module's specimen step."""
+    condition = Q(pk__in=[])
+    for code in registered_codes():
+        step = get_spec(code).specimen_step
+        if step:
+            condition |= Q(module__code=code, step=step)
+    return Q(status=ServiceRecord.Status.IN_PROGRESS) & condition
 
 
 def all_orders_have_specimens(visit):

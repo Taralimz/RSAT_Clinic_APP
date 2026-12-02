@@ -45,16 +45,16 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `core/staff.py`, `core/admin_views.py` | จัดการเจ้าหน้าที่และสาขา |
 | `core/current_site.py` | สาขาที่ผู้ใช้กำลังทำงาน (`site_required`) |
 | `clients/forms.py`, `clients/views.py` | หน้ารายการ, ลงทะเบียน, รายละเอียด และเปิดดู PII |
-| `visits/` | รอบบริการ, Visit, เวลาแต่ละขั้น (`visit_event`), กระดานคิว และ Pre-test (`visits/pretest.py`) |
+| `visits/` | รอบบริการ, Encounter (Visit) สถานะทั่วไป (`visit_event`), Encounter Engine (`encounter.py`: เพิ่มบริการ, เลื่อนขั้น, episode, `service_step_event`) และกระดานคิว |
 | `lab/models.py` | แคตตาล็อก (`test_type`, `assay`, `assay_option`, `test_kit`), `specimen`, `lab_order`, `result_set`, `result_value`, `diagnosis` |
 | `lab/workflow.py` | เก็บตัวอย่าง, รายงานผล, ยืนยันผลสองคน, แปลผล และแก้ผล |
 | `lab/services.py` | จัดการแคตตาล็อก (Super admin) |
-| `followup/` | การแจ้งผล, งานต่ออัตโนมัติ, `referral`, `appointment`, `treatment` และประเภทนัด |
+| `followup/` | งานต่ออัตโนมัติ, `referral`, `appointment`, `treatment` และประเภทนัด |
 | `core/modules.py` | ทะเบียน Service Module (`ModuleSpec`), แคตตาล็อก `service_module` และการเปิดใช้รายสาขา |
 | `core/events.py` | Domain event ระหว่าง Module (`domain_event` บันทึกได้อย่างเดียว payload มีเฉพาะ id) |
 | `visits/encounter.py` | Encounter Engine: `service_record`, `service_episode`, เพิ่ม/จบ/ยกเลิกบริการ |
 | `modules/` | Service Module แต่ละตัว ห้าม import กันเอง (ดู docs/architecture.md) |
-| `modules/testing/` | Module ตรวจ HIV/STI: Pre-test (`pretest.py`), การแจ้งผลและ hook ปิด Encounter (`notification.py`), หน้า Pre/Post-test |
+| `modules/testing/` | Module ตรวจ HIV/STI: ขั้นและเงื่อนไขเลื่อนขั้น (`flow.py`), Pre-test (`pretest.py`), การแจ้งผล (`models.py` ตาราง `result_notification`, `notification.py`) และ hook ปิด Encounter, หน้า Pre/Post-test |
 | `followup/linkage.py` | M6 ส่งต่อและ Linkage: สถานะ (`referral_event`), ปลายทาง (`referral_facility`), จำนวนวันถึงเริ่มยา, เกณฑ์เตือน และสิทธิ์ตามการมอบหมาย |
 | `core/settings_views.py` | หน้าจัดการตัวเลือกและแคตตาล็อกการตรวจ |
 | `templates/` | หน้าจอ Django |

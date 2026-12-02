@@ -85,7 +85,8 @@ flowchart TB
 | `service_module` (ใหม่) | Core | แคตตาล็อกบริการ: รหัส, ชื่อ, ชนิด (ครั้งเดียว/ต่อเนื่อง), ระดับความอ่อนไหว, ใช้งานอยู่ | ไม่มี (ค่าตั้งกลาง) |
 | `site_service_module` (ใหม่) | Core | Module ที่สาขานี้เปิดใช้ | มี |
 | `visit` → Encounter (แก้) | Encounter | สถานะคิวกลายเป็นสถานะทั่วไป: รอ, กำลังรับบริการ, เสร็จ, ออกก่อน | มี |
-| `service_record` (ใหม่) | Encounter | บริการ 1 รายการใน Encounter: module, สถานะ, ขั้นตอนปัจจุบัน, ผู้ให้บริการ, episode | มี |
+| `service_record` (ใหม่) | Encounter | บริการ 1 รายการใน Encounter: module, สถานะ, ขั้นตอนปัจจุบัน (`step` ตาม `ModuleSpec.steps`), ผู้ให้บริการ, episode | มี |
+| `service_step_event` (ใหม่, R2b) | Encounter | เวลาที่ service record เข้าแต่ละขั้น ใช้แสดงเวลารอบนกระดานคิวและวัดเวลาบริการ | มี |
 | `service_episode` (ใหม่) | Encounter | การดูแลต่อเนื่อง: module, เริ่ม, สิ้นสุด, เหตุผลสิ้นสุด, สถานะ (กำลังดูแล, หยุด, กลับเข้ามา) | มี |
 | `domain_event` (ใหม่) | Core | event ที่ Module ส่งออก (outbox) เพื่อให้ตัวรับทำงานในทรานแซกชันเดียวกันและตรวจย้อนหลังได้ | มี |
 | `risk_assessment`, `lab_order`, `specimen`, `diagnosis`, `treatment` (แก้) | Module/Shared | เพิ่ม `service_record_id` | มีอยู่แล้ว |
@@ -152,6 +153,7 @@ class PrepModule(ServiceModule):
     handles = {"referral.created_for:prep": on_referral}
 ```
 
+- **สิ่งที่ใช้งานแล้วจริง (R2b):** `ModuleSpec` ใน `core/modules.py` มี `code`, `record_permission`, `on_start`, `before_close`, `steps` (ขั้นตามลำดับ), `check_step` (เงื่อนไขก่อนเข้าขั้น), `step_links` (หน้าของแต่ละขั้นบนกระดานคิว), `specimen_step` (ขั้นที่ Lab เก็บตัวอย่าง) และ `steps_after_session` (ขั้นที่ค้างข้ามรอบบริการได้ เช่น รอผล) Core อ่านค่าเหล่านี้ผ่าน registry โดยไม่ import Module
 - **ทะเบียน Module:** ตอนเริ่มระบบ `core/modules.py` รวบรวม descriptor ทุกตัว แต่ Module จะใช้งานได้เมื่อมีแถวใน `service_module` ที่ใช้งานอยู่ และสาขาเปิดใช้ใน `site_service_module` ด้วย
 - **ไม่สร้างระเบียนเปล่าล่วงหน้า:** `service_record` และ `service_episode` สร้างเมื่อเจ้าหน้าที่กด "เพิ่มบริการ" เท่านั้น
 - **ฟอร์มและกฎ:** ใช้ Rules engine และ SurveyJS (M10) ที่มีอยู่ โดยผูกกับ Module แทนจุดบริการตายตัว
@@ -236,10 +238,10 @@ api/             REST v1
 | ระยะ | งาน | ผลต่อของที่มีอยู่ |
 | --- | --- | --- |
 | **R0** | อนุมัติเอกสารนี้ และอัปเดต CLAUDE.md กับ design.md ให้ขอบเขตเป็น Community Health Service Platform | — |
-| | **สถานะ (2 ธ.ค. 2026):** R0, R1 และ R2a เสร็จแล้ว ถัดไปคือ R2b | |
+| | **สถานะ (2 ธ.ค. 2026):** R0, R1, R2a และ R2b เสร็จแล้ว ถัดไปคือ R3 | |
 | **R1 แกน** | `service_module`, `site_service_module`, `service_record`, `service_episode`, `core/modules.py`, `core/events.py`, เทสต์กฎ import | เพิ่มตาราง ไม่แก้ของเดิม |
 | **R2a ย้าย Testing** | Module `modules/testing` (Pre-test, การแจ้งผล, หน้า Pre/Post-test) เพิ่ม `service_record` ใน `lab_order` และ `risk_assessment` พร้อม backfill งานต่อ M5 สร้างผ่าน event `testing.first_notification` การปิด Encounter ถาม Module ผ่าน hook `before_close` | เสร็จแล้ว เทสต์เดิมผ่านทั้งหมด |
-| **R2b คิวทั่วไป** | เปลี่ยนสถานะ Encounter เป็นสถานะทั่วไป (รอ, กำลังรับบริการ, เสร็จ, ออกก่อน) และย้ายขั้น Pre-test → เจาะเลือด → รอผล → Post-test ไปเป็นขั้นของ service record `testing` ปรับกระดานคิวและงาน Lab ย้ายตาราง `result_notification` ไปอยู่ใน Module | เปลี่ยนหน้าจอเจ้าหน้าที่ ต้องตกลงหน้าตากระดานคิวก่อน |
+| **R2b คิวทั่วไป** | เปลี่ยนสถานะ Encounter เป็นสถานะทั่วไป (รอ, กำลังรับบริการ, เสร็จ, ออกก่อน) และย้ายขั้น Pre-test → เจาะเลือด → รอผล → Post-test ไปเป็นขั้นของ service record `testing` ปรับกระดานคิวและงาน Lab ย้ายตาราง `result_notification` ไปอยู่ใน Module | เสร็จแล้ว กระดานคิวแบ่งคอลัมน์ตามขั้นของแต่ละ Module (D73) ข้อมูลเดิมแปลงด้วย visits 0010 ซึ่งย้อนกลับได้ |
 | **R3 Client 360** | หน้าโปรไฟล์, Timeline, Add Service, ช่องทาง service-centric | แทนหน้า `client_detail` |
 | **R4 Shared** | ส่งต่อแบบทั่วไปรวมถึงภายใน (ปรับ M6), M7 นัดหมายผูก Module/Episode, สิทธิการรักษาย้ายไปไว้ที่ client, `client_identifier` (HN) | ปรับ M6 ที่เพิ่งทำ |
 | **R5 รายงาน** | M8 บน view ที่นับคน, ครั้ง, รายการ และ episode | — |

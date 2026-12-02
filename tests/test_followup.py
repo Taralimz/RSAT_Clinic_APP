@@ -13,14 +13,14 @@ from followup.models import (
     AppointmentType,
     Referral,
     ResultFollowUp,
-    ResultNotification,
     Treatment,
 )
 from followup.services import FollowUpError, add_result_follow_up, record_treatment
+from modules.testing.models import ResultNotification
 from modules.testing.notification import record_notification
 from lab.models import Diagnosis, LabOrder, ResultSet
 from rules.models import Rule
-from tests.lab_helpers import choice_test, collect, confirm, report, staff
+from tests.lab_helpers import choice_test, collect, confirm, report, staff, to_step
 from visits.models import ServiceSession, Visit
 from modules.testing.pretest import save_pretest
 from visits.services import VisitError, move_visit, open_session, start_visit
@@ -84,17 +84,17 @@ def visit_with_result(site, counselor, test_type, raw, last_risk_date=None):
         with actor_context(counselor.pk):
             client = register_client(PERSON, site)
             visit = start_visit(client.pk, open_session(site, ServiceSession.Kind.FIXED), "walk_in")
-            move_visit(visit.pk, S.PRETEST)
+            to_step(visit, "pretest")
             save_pretest(
                 visit.pk, last_risk_date=last_risk_date, kp="msm", test_type_ids=[test_type.pk]
             )
-            move_visit(visit.pk, S.SPECIMEN)
+            to_step(visit, "specimen")
         collect(visit)
         order = LabOrder.objects.get(visit=visit)
         result_set = confirm(report(order, {"t1": raw}))
         with actor_context(counselor.pk):
-            move_visit(visit.pk, S.WAITING_RESULT)
-            move_visit(visit.pk, S.POSTTEST)
+            to_step(visit, "waiting_result")
+            to_step(visit, "posttest")
     return visit, result_set
 
 
@@ -206,15 +206,15 @@ def test_pending_result_needs_reason_and_reason_is_kept(site_a, counselor, confi
         with actor_context(counselor.pk):
             client = register_client(PERSON, site_a)
             visit = start_visit(client.pk, open_session(site_a, ServiceSession.Kind.FIXED), "walk_in")
-            move_visit(visit.pk, S.PRETEST)
+            to_step(visit, "pretest")
             save_pretest(visit.pk, last_risk_date=None, kp="msm",
                          test_type_ids=[configured.pk, extra.pk])
-            move_visit(visit.pk, S.SPECIMEN)
+            to_step(visit, "specimen")
         collect(visit)
         result_set = confirm(report(LabOrder.objects.get(visit=visit, test_type=configured), {"t1": "nonreactive"}))
         with actor_context(counselor.pk):
-            move_visit(visit.pk, S.WAITING_RESULT)
-            move_visit(visit.pk, S.POSTTEST)
+            to_step(visit, "waiting_result")
+            to_step(visit, "posttest")
             record_notification(result_set.pk, True)
             with pytest.raises(VisitError):
                 move_visit(visit.pk, S.DONE)

@@ -40,24 +40,6 @@ class ResultFollowUp(AuditedModel):
         db_table = "result_follow_up"
 
 
-class ResultNotification(SiteScopedModel):
-    """Whether a confirmed result was told to the client. Append-only history."""
-
-    class Outcome(models.TextChoices):
-        NOTIFIED = "notified", "แจ้งผลแล้ว"
-        NOT_NOTIFIED = "not_notified", "ไม่ได้แจ้ง"
-
-    result_set = models.ForeignKey(
-        "lab.ResultSet", on_delete=models.PROTECT, related_name="notifications"
-    )
-    outcome = models.CharField("ผลการแจ้ง", max_length=20, choices=Outcome.choices)
-    reason = models.TextField("เหตุผลที่ไม่ได้แจ้ง", blank=True)
-
-    class Meta:
-        db_table = "result_notification"
-        ordering = ["pk"]
-
-
 class ReferralFacility(SiteScopedModel):
     """A destination hospital or clinic in the site's local network."""
 

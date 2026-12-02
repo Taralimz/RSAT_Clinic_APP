@@ -60,3 +60,73 @@ def test_backfill_links_old_visits_to_testing_records():
         ).exists()
     finally:
         migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+R2B_BEFORE = [("visits", "0009_servicerecord_step_alter_visit_status_and_more")]
+R2B_AFTER = [("visits", "0010_move_testing_steps_to_service_records")]
+
+
+@pytest.mark.django_db
+def test_r2b_moves_testing_steps_to_service_records_and_back():
+    try:
+        apps = migrate(R2B_BEFORE)
+        site = apps.get_model("core", "Site").objects.create(code="MB", name="สมมติ", status="active")
+        client_model = apps.get_model("clients", "Client")
+        session = apps.get_model("visits", "ServiceSession").objects.create(site=site, kind="fixed")
+        module = apps.get_model("core", "ServiceModule").objects.get(code="testing")
+        visit_model = apps.get_model("visits", "Visit")
+        event_model = apps.get_model("visits", "VisitEvent")
+        record_model = apps.get_model("visits", "ServiceRecord")
+
+        def visit(status, history):
+            # One client per visit: a client may have only one unfinished visit.
+            client = client_model.objects.create(site=site, uic=f"FICTION{status[:6].upper()}")
+            row = visit_model.objects.create(
+                site=site, client=client, session=session, status=status, source="walk_in"
+            )
+            for step in history:
+                event_model.objects.create(site=site, visit=row, status=step)
+            return row
+
+        waiting = visit("registration", ["registration"])
+        # Moved to Pre-test but not saved yet: R2a had no record for it.
+        no_record = visit("pretest", ["registration", "pretest"])
+        at_specimen = visit("specimen", ["registration", "pretest", "specimen"])
+        record_model.objects.create(
+            site=site, encounter=at_specimen, client_id=at_specimen.client_id, module=module
+        )
+        done = visit("done", ["registration", "pretest", "specimen", "waiting_result",
+                              "posttest", "done"])
+        record_model.objects.create(
+            site=site, encounter=done, client_id=done.client_id, module=module, status="completed"
+        )
+
+        apps = migrate(R2B_AFTER)
+        visits = apps.get_model("visits", "Visit").objects
+        records = apps.get_model("visits", "ServiceRecord").objects
+        steps = apps.get_model("visits", "ServiceStepEvent").objects
+        events = apps.get_model("visits", "VisitEvent").objects
+        assert visits.get(pk=waiting.pk).status == "waiting"
+        assert visits.get(pk=no_record.pk).status == "in_service"
+        assert records.get(encounter_id=no_record.pk).step == "pretest"
+        assert records.get(encounter_id=at_specimen.pk).step == "specimen"
+        assert visits.get(pk=done.pk).status == "done"
+        assert records.get(encounter_id=done.pk).step == "posttest"
+        assert list(
+            steps.filter(service_record__encounter_id=done.pk).values_list("step", flat=True)
+        ) == ["pretest", "specimen", "waiting_result", "posttest"]
+        live = events.filter(visit_id=done.pk, deleted_at__isnull=True)
+        assert list(live.values_list("status", flat=True)) == ["waiting", "in_service", "done"]
+        # Old step rows are soft-deleted, never removed.
+        assert events.filter(visit_id=done.pk).count() == 6
+
+        apps = migrate(R2B_BEFORE)
+        visits = apps.get_model("visits", "Visit").objects
+        events = apps.get_model("visits", "VisitEvent").objects
+        assert visits.get(pk=waiting.pk).status == "registration"
+        assert visits.get(pk=at_specimen.pk).status == "specimen"
+        assert list(
+            events.filter(visit_id=done.pk, deleted_at__isnull=True).values_list("status", flat=True)
+        ) == ["registration", "pretest", "specimen", "waiting_result", "posttest", "done"]
+    finally:
+        migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())

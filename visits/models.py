@@ -36,25 +36,18 @@ class ServiceSession(SiteScopedModel):
 
 
 class Visit(SiteScopedModel):
-    """One time a client comes for service. Status moves only forward, or to LEFT."""
+    """One encounter: one time a client comes for service.
+
+    The status is generic. Each service's own steps live on its service record
+    (docs/architecture.md section 3), so new modules need no new visit status.
+    """
 
     class Status(models.TextChoices):
-        REGISTRATION = "registration", "ลงทะเบียน"
-        PRETEST = "pretest", "Pre-test"
-        SPECIMEN = "specimen", "เจาะเลือด"
-        WAITING_RESULT = "waiting_result", "รอผล"
-        POSTTEST = "posttest", "Post-test"
+        WAITING = "waiting", "รอรับบริการ"
+        IN_SERVICE = "in_service", "กำลังรับบริการ"
         DONE = "done", "เสร็จ"
         LEFT = "left", "ออกก่อนรับบริการ"
 
-    FLOW = (
-        Status.REGISTRATION,
-        Status.PRETEST,
-        Status.SPECIMEN,
-        Status.WAITING_RESULT,
-        Status.POSTTEST,
-        Status.DONE,
-    )
     FINISHED = (Status.DONE, Status.LEFT)
 
     client = models.ForeignKey("clients.Client", on_delete=models.PROTECT, related_name="visits")
@@ -78,10 +71,6 @@ class Visit(SiteScopedModel):
     def __str__(self):
         return f"{self.client_id} {self.status}"
 
-    def next_status(self):
-        if self.status not in self.FLOW or self.status == self.Status.DONE:
-            return None
-        return self.FLOW[self.FLOW.index(self.status) + 1]
 
 
 class RiskAssessment(SiteScopedModel):
@@ -176,6 +165,8 @@ class ServiceRecord(SiteScopedModel):
     status = models.CharField(
         "สถานะ", max_length=20, choices=Status.choices, default=Status.IN_PROGRESS
     )
+    # Current step code from the module's ModuleSpec.steps. Blank if it has none.
+    step = models.CharField("ขั้นตอน", max_length=30, blank=True, default="")
     completed_at = models.DateTimeField("เวลาเสร็จ", null=True, blank=True)
     cancel_reason = models.TextField("เหตุผลที่ยกเลิก", blank=True)
 
@@ -189,3 +180,17 @@ class ServiceRecord(SiteScopedModel):
                 name="one_live_service_per_encounter_module",
             )
         ]
+
+
+class ServiceStepEvent(SiteScopedModel):
+    """When a service record entered a step. The time is the server's, at the click."""
+
+    service_record = models.ForeignKey(
+        ServiceRecord, on_delete=models.PROTECT, related_name="step_events"
+    )
+    step = models.CharField("ขั้นตอน", max_length=30)
+    at = models.DateTimeField("เวลา", default=timezone.now)
+
+    class Meta:
+        db_table = "service_step_event"
+        ordering = ["at", "pk"]

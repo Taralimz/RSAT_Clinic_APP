@@ -7,7 +7,7 @@ A module is usable at a site only when all three hold:
 
 Core and shared apps talk to modules only through this registry and core.events.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable, Optional
 
 from django.core.exceptions import PermissionDenied
@@ -32,6 +32,33 @@ class ModuleSpec:
     # error with a Thai message to block, or returns True when something is still
     # pending and the note explains it.
     before_close: Optional[Callable] = None
+    # Ordered steps as ((code, Thai label), ...). A new record starts at the first.
+    steps: tuple = ()
+    # Called as check_step(record, target) before moving to a step. Raises an error
+    # with a Thai message to block the move.
+    check_step: Optional[Callable] = None
+    # Page for each step on the queue board: {step: (button label, url name)}.
+    # The URL takes the encounter id.
+    step_links: dict = field(default_factory=dict)
+    # Step at which the lab collects specimens for this module's orders.
+    specimen_step: str = ""
+    # Steps that may stay open after the service session closes (waiting for results).
+    steps_after_session: frozenset = frozenset()
+
+    def __hash__(self):
+        return hash(self.code)
+
+    def step_codes(self):
+        return [code for code, _ in self.steps]
+
+    def step_label(self, code):
+        return dict(self.steps).get(code, code)
+
+    def next_step(self, code):
+        codes = self.step_codes()
+        if code not in codes or code == codes[-1]:
+            return None
+        return codes[codes.index(code) + 1]
 
 
 _REGISTRY: dict[str, ModuleSpec] = {}
