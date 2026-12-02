@@ -88,6 +88,11 @@ class RiskAssessment(SiteScopedModel):
     """Core Pre-test data. Standard risk questions will be added later."""
 
     visit = models.OneToOneField(Visit, on_delete=models.PROTECT, related_name="risk_assessment")
+    service_record = models.ForeignKey(
+        "visits.ServiceRecord",
+        on_delete=models.PROTECT,
+        related_name="risk_assessments",
+    )
     last_risk_date = models.DateField("วันที่เสี่ยงล่าสุด", null=True, blank=True)
     window_end_date = models.DateField("วันสิ้นสุด Window period", null=True, blank=True)
 

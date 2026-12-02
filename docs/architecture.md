@@ -236,8 +236,10 @@ api/             REST v1
 | ระยะ | งาน | ผลต่อของที่มีอยู่ |
 | --- | --- | --- |
 | **R0** | อนุมัติเอกสารนี้ และอัปเดต CLAUDE.md กับ design.md ให้ขอบเขตเป็น Community Health Service Platform | — |
+| | **สถานะ (2 ธ.ค. 2026):** R0, R1 และ R2a เสร็จแล้ว ถัดไปคือ R2b | |
 | **R1 แกน** | `service_module`, `site_service_module`, `service_record`, `service_episode`, `core/modules.py`, `core/events.py`, เทสต์กฎ import | เพิ่มตาราง ไม่แก้ของเดิม |
-| **R2 ย้าย Testing** | ทำงานตรวจ HIV/STI ให้เป็น Module `testing` เพิ่ม `service_record_id` ใน `lab_order` และตารางที่เกี่ยวข้อง แล้ว backfill ข้อมูลเดิม เปลี่ยนสถานะคิวให้เป็นสถานะทั่วไป และย้ายขั้นตอน Pre/Post-test ไปไว้ใน service record เปลี่ยน M5 ให้สร้างงานต่อผ่าน event | เทสต์เดิมต้องผ่านทั้งหมด |
+| **R2a ย้าย Testing** | Module `modules/testing` (Pre-test, การแจ้งผล, หน้า Pre/Post-test) เพิ่ม `service_record` ใน `lab_order` และ `risk_assessment` พร้อม backfill งานต่อ M5 สร้างผ่าน event `testing.first_notification` การปิด Encounter ถาม Module ผ่าน hook `before_close` | เสร็จแล้ว เทสต์เดิมผ่านทั้งหมด |
+| **R2b คิวทั่วไป** | เปลี่ยนสถานะ Encounter เป็นสถานะทั่วไป (รอ, กำลังรับบริการ, เสร็จ, ออกก่อน) และย้ายขั้น Pre-test → เจาะเลือด → รอผล → Post-test ไปเป็นขั้นของ service record `testing` ปรับกระดานคิวและงาน Lab ย้ายตาราง `result_notification` ไปอยู่ใน Module | เปลี่ยนหน้าจอเจ้าหน้าที่ ต้องตกลงหน้าตากระดานคิวก่อน |
 | **R3 Client 360** | หน้าโปรไฟล์, Timeline, Add Service, ช่องทาง service-centric | แทนหน้า `client_detail` |
 | **R4 Shared** | ส่งต่อแบบทั่วไปรวมถึงภายใน (ปรับ M6), M7 นัดหมายผูก Module/Episode, สิทธิการรักษาย้ายไปไว้ที่ client, `client_identifier` (HN) | ปรับ M6 ที่เพิ่งทำ |
 | **R5 รายงาน** | M8 บน view ที่นับคน, ครั้ง, รายการ และ episode | — |

@@ -7,7 +7,9 @@ from django.utils import timezone
 from core.models import ChoiceOption
 from core.permissions import Perm, require_site_permission
 from lab.models import LabOrder, TestType
-from visits.models import RiskAssessment, Visit
+from modules.testing.apps import MODULE_CODE
+from visits.encounter import add_service
+from visits.models import RiskAssessment, ServiceRecord, Visit
 from visits.services import VisitError
 
 
@@ -22,6 +24,15 @@ def _valid_kp(code):
     return ChoiceOption.objects.filter(
         group=ChoiceOption.Group.KP, code=code, is_active=True
     ).exists()
+
+
+def testing_record(visit):
+    """The live testing service record of this encounter, or None."""
+    return (
+        ServiceRecord.objects.filter(encounter=visit, module__code=MODULE_CODE)
+        .exclude(status=ServiceRecord.Status.CANCELLED)
+        .first()
+    )
 
 
 def save_pretest(visit_id, *, last_risk_date, kp, test_type_ids):
@@ -40,9 +51,11 @@ def save_pretest(visit_id, *, last_risk_date, kp, test_type_ids):
         if len(tests) != len(wanted):
             raise VisitError("รายการตรวจไม่ถูกต้อง")
 
+        # The service record is created here, when testing actually starts.
+        record = testing_record(visit) or add_service(visit.pk, MODULE_CODE)
         assessment = RiskAssessment.objects.filter(visit=visit).first()
         if assessment is None:
-            assessment = RiskAssessment(site_id=visit.site_id, visit=visit)
+            assessment = RiskAssessment(site_id=visit.site_id, visit=visit, service_record=record)
         assessment.last_risk_date = last_risk_date
         assessment.window_end_date = window_end(last_risk_date, tests)
         assessment.save()
@@ -56,13 +69,7 @@ def save_pretest(visit_id, *, last_risk_date, kp, test_type_ids):
                 order.delete()
         for test in tests:
             if test.pk not in current:
-                LabOrder.objects.create(site_id=visit.site_id, visit=visit, test_type=test)
+                LabOrder.objects.create(
+                    site_id=visit.site_id, visit=visit, service_record=record, test_type=test
+                )
     return assessment
-
-
-def ready_for_specimen(visit):
-    """A visit may go to specimen collection only with Pre-test and at least one test."""
-    return (
-        RiskAssessment.objects.filter(visit=visit).exists()
-        and LabOrder.objects.filter(visit=visit).exists()
-    )

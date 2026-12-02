@@ -10,9 +10,11 @@ from django.utils import timezone
 from clients.models import Client
 from clients.services import nickname_visible_ids
 from core.context import get_actor_id, site_scope
+from core.events import publish
 from core.models import ChoiceOption
+from core.modules import get_spec
 from core.permissions import Perm, require_site_permission
-from visits.models import ServiceSession, Visit, VisitEvent
+from visits.models import RiskAssessment, ServiceRecord, ServiceSession, Visit, VisitEvent
 
 # Visits in these states must be moved on, or marked as left, before a session closes.
 BLOCKS_SESSION_CLOSE = (Visit.Status.REGISTRATION, Visit.Status.PRETEST, Visit.Status.SPECIMEN)
@@ -117,9 +119,7 @@ def move_visit(visit_id, target, pending_results_note=""):
         if target != Visit.Status.LEFT and target != visit.next_status():
             raise VisitError("เลื่อนสถานะได้ทีละขั้นตามลำดับเท่านั้น")
         if target == Visit.Status.SPECIMEN:
-            from visits.pretest import ready_for_specimen
-
-            if not ready_for_specimen(visit):
+            if not _ready_for_specimen(visit):
                 raise VisitError("ต้องบันทึก Pre-test และเลือกรายการตรวจอย่างน้อย 1 รายการก่อน")
         if target == Visit.Status.WAITING_RESULT:
             from lab.workflow import all_orders_have_specimens
@@ -132,18 +132,66 @@ def move_visit(visit_id, target, pending_results_note=""):
             if not has_confirmed_result(visit):
                 raise VisitError("ต้องมีผลที่ยืนยันแล้วอย่างน้อย 1 รายการก่อน Post-test")
         if target == Visit.Status.DONE:
-            from followup.services import outstanding
-
-            unrecorded, unconfirmed = outstanding(visit)
-            if unrecorded:
-                raise VisitError("ยังมีผลที่ยังไม่ได้บันทึกการแจ้งผล")
-            if unconfirmed and not pending_results_note.strip():
-                raise VisitError("ยังมีผลค้าง ต้องระบุเหตุผลก่อนจบ Visit")
-            visit.pending_results_note = pending_results_note.strip() if unconfirmed else ""
+            pending = _check_services_can_close(visit, pending_results_note)
+            visit.pending_results_note = pending_results_note.strip() if pending else ""
+        if target in Visit.FINISHED:
+            _close_service_records(visit, target)
         visit.status = target
         visit.save()
         _record_event(visit)
     return visit
+
+
+def _ready_for_specimen(visit):
+    """Specimen collection needs Pre-test and at least one test ordered."""
+    from lab.models import LabOrder
+
+    return (
+        RiskAssessment.objects.filter(visit=visit).exists()
+        and LabOrder.objects.filter(visit=visit).exists()
+    )
+
+
+def _live_records(visit):
+    return (
+        ServiceRecord.objects.filter(encounter=visit)
+        .exclude(status=ServiceRecord.Status.CANCELLED)
+        .select_related("module")
+    )
+
+
+def _check_services_can_close(visit, pending_note):
+    """Ask each module through its before_close hook. True if something is pending."""
+    pending = False
+    for record in _live_records(visit):
+        spec = get_spec(record.module.code)
+        if spec is not None and spec.before_close is not None:
+            pending = bool(spec.before_close(record, pending_note)) or pending
+    return pending
+
+
+def _close_service_records(visit, target):
+    """Finishing an encounter completes its open services; leaving cancels them.
+
+    Queue staff may not hold each module's permission, so this is done here under
+    queue.manage instead of through complete_service.
+    """
+    for record in _live_records(visit).filter(status=ServiceRecord.Status.IN_PROGRESS):
+        if target == Visit.Status.DONE:
+            record.status = ServiceRecord.Status.COMPLETED
+            record.completed_at = timezone.now()
+        else:
+            record.status = ServiceRecord.Status.CANCELLED
+            record.cancel_reason = "ออกก่อนรับบริการ"
+        record.save()
+        if target == Visit.Status.DONE:
+            publish(
+                "service_record.completed",
+                site_id=record.site_id,
+                service_record_id=record.pk,
+                client_id=record.client_id,
+                module=record.module.code,
+            )
 
 
 def queue(site):

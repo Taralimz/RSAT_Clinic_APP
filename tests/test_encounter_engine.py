@@ -259,11 +259,11 @@ def test_site_admin_enables_module_for_own_site_only(site_a, site_b):
     sa = staff("fictional_sa", site_a, "SA")
     with actor_context(sa.pk), site_scope({site_a.pk, site_b.pk}):
         set_site_module(site_a, module, True)
-        assert SiteServiceModule.objects.filter(site=site_a).count() == 1
+        assert SiteServiceModule.objects.filter(site=site_a, module=module).count() == 1
         with pytest.raises(PermissionDenied):
             set_site_module(site_b, module, True)
         set_site_module(site_a, module, False)
-        assert not SiteServiceModule.objects.exists()
+        assert not SiteServiceModule.objects.filter(module=module).exists()
 
 
 def test_counselor_cannot_change_site_modules(site_a, counselor):
@@ -298,3 +298,65 @@ def test_module_settings_page(login_as, site_a):
 
 def test_module_settings_page_hidden_from_counselor(login_as, counselor):
     assert login_as(counselor).get("/settings/modules/").status_code == 403
+
+
+# Testing module (R2a)
+
+
+def test_pretest_opens_testing_record_and_links_orders(site_a, counselor):
+    from lab.models import LabOrder
+    from modules.testing.pretest import save_pretest
+    from tests.lab_helpers import choice_test
+    from visits.models import RiskAssessment
+
+    test = choice_test("fictional_r2")
+    visit = new_encounter(site_a, counselor)
+    with as_user(counselor, site_a):
+        move_visit(visit.pk, Visit.Status.PRETEST)
+        save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])
+        save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])
+        record = ServiceRecord.objects.get(encounter=visit)
+        assert record.module.code == "testing"
+        assert LabOrder.objects.get(visit=visit).service_record == record
+        assert RiskAssessment.objects.get(visit=visit).service_record == record
+
+
+def test_pretest_blocked_when_site_turned_testing_off(site_a, counselor):
+    from modules.testing.pretest import save_pretest
+    from tests.lab_helpers import choice_test
+
+    test = choice_test("fictional_r2")
+    visit = new_encounter(site_a, counselor)
+    with as_user(counselor, site_a):
+        move_visit(visit.pk, Visit.Status.PRETEST)
+        SiteServiceModule.objects.get(module__code="testing").delete()
+        with pytest.raises(PermissionDenied):
+            save_pretest(visit.pk, last_risk_date=None, kp="msm", test_type_ids=[test.pk])
+
+
+def test_leaving_cancels_open_services(site_a, counselor, catalog):
+    visit = new_encounter(site_a, counselor)
+    with as_user(counselor, site_a):
+        record = add_service(visit.pk, ONCE)
+        move_visit(visit.pk, Visit.Status.LEFT)
+        record.refresh_from_db()
+    assert record.status == ServiceRecord.Status.CANCELLED
+
+
+def test_close_hook_can_block_finishing(site_a, counselor, catalog):
+    calls = []
+
+    def block(record, note):
+        calls.append(record.pk)
+        raise VisitError("บล็อกสมมติ")
+
+    modules.unregister(OTHER)
+    modules.register(ModuleSpec(OTHER, Perm.COUNSELING_RECORD, before_close=block))
+    visit = new_encounter(site_a, counselor)
+    with as_user(counselor, site_a):
+        record = add_service(visit.pk, OTHER)
+        from visits.services import _check_services_can_close
+
+        with pytest.raises(VisitError):
+            _check_services_can_close(visit, "")
+    assert calls == [record.pk]

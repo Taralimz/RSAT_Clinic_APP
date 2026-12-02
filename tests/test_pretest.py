@@ -11,7 +11,7 @@ from core.models import ChoiceOption
 from lab.models import LabOrder, TestType
 from lab.services import save_test_type
 from visits.models import RiskAssessment, ServiceSession, Visit
-from visits.pretest import save_pretest, window_end
+from modules.testing.pretest import save_pretest, window_end
 from visits.services import VisitError, move_visit, open_session, start_visit
 
 S = Visit.Status

@@ -16,17 +16,13 @@ from followup.models import (
     ResultNotification,
     Treatment,
 )
-from followup.services import (
-    FollowUpError,
-    add_result_follow_up,
-    record_notification,
-    record_treatment,
-)
+from followup.services import FollowUpError, add_result_follow_up, record_treatment
+from modules.testing.notification import record_notification
 from lab.models import Diagnosis, LabOrder, ResultSet
 from rules.models import Rule
 from tests.lab_helpers import choice_test, collect, confirm, report, staff
 from visits.models import ServiceSession, Visit
-from visits.pretest import save_pretest
+from modules.testing.pretest import save_pretest
 from visits.services import VisitError, move_visit, open_session, start_visit
 
 S = Visit.Status

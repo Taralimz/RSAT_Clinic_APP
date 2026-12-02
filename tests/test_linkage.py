@@ -23,7 +23,7 @@ from followup.linkage import (
     update_details,
 )
 from followup.models import LinkageSetting, Referral, ReferralEvent, ReferralFacility
-from followup.services import record_notification
+from modules.testing.notification import record_notification
 from lab.models import Diagnosis
 from tests.lab_helpers import staff
 from tests.test_followup import (  # noqa: F401  (pytest fixtures)

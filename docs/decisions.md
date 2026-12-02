@@ -54,3 +54,4 @@
 | D69 | Service Module | ใช้ได้เมื่อมีโค้ดลงทะเบียน (`ModuleSpec`) + แถวใน `service_module` ที่ใช้งานอยู่ + สาขาเปิดใช้ใน `site_service_module` ชนิด (ครั้งเดียว/ต่อเนื่อง) แก้ไม่ได้หลังสร้าง แคตตาล็อกเป็นของ SU การเปิดรายสาขาเป็นของ SA |
 | D70 | Service Episode | Module ต่อเนื่องมี episode ที่กำลังดูแลได้ 1 รายการต่อ client ต่อ Module ต่อสาขา ไม่ตรวจข้ามสาขาเพื่อไม่ให้รู้ว่าผู้รับบริการรับบริการนี้ที่สาขาอื่น กลับเข้าบริการหลังสิ้นสุดจะเปิด episode ใหม่ |
 | D71 | Domain event | `core.events.publish` บันทึกลง `domain_event` และเรียกตัวรับในทรานแซกชันเดียวกัน ตัวรับล้มจะ rollback ทั้งหมด payload เป็นค่าเดี่ยว (id, รหัส) ห้ามมี PII |
+| D72 | Module ตรวจ HIV/STI | รหัส `testing` เปิดให้ทุกสาขาที่มีอยู่ตอน migrate สาขาใหม่ SA ต้องเปิดเองที่หน้า "บริการ" service record ของ `testing` สร้างตอนบันทึก Pre-test ครั้งแรก ตาราง `result_notification` ยังอยู่ใน app `followup` จนถึง R2b |

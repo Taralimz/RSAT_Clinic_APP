@@ -7,7 +7,8 @@ import ast
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CORE_AND_SHARED = ("core", "clients", "visits", "lab", "followup", "rules", "config")
+# config/ is left out on purpose: it is where the app is assembled (URLs, INSTALLED_APPS).
+CORE_AND_SHARED = ("core", "clients", "visits", "lab", "followup", "rules")
 
 
 def imported_names(path):

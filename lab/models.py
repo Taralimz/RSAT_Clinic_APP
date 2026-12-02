@@ -124,6 +124,10 @@ class LabOrder(SiteScopedModel):
         CONFIRMED = "confirmed", "ยืนยันผลแล้ว"
 
     visit = models.ForeignKey("visits.Visit", on_delete=models.PROTECT, related_name="lab_orders")
+    # The service that ordered the test. Lab is shared by every module that orders tests.
+    service_record = models.ForeignKey(
+        "visits.ServiceRecord", on_delete=models.PROTECT, related_name="lab_orders"
+    )
     test_type = models.ForeignKey(TestType, on_delete=models.PROTECT, related_name="orders")
     specimen = models.ForeignKey(
         Specimen, null=True, blank=True, on_delete=models.PROTECT, related_name="orders"

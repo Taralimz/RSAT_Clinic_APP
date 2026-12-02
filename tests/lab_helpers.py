@@ -62,7 +62,7 @@ def confirm(result_set):
 
 def notify_all(visit):
     """Record every confirmed result as told, as the current actor."""
-    from followup.services import record_notification
+    from modules.testing.notification import record_notification
     from lab.models import ResultSet
 
     for result_set in ResultSet.objects.filter(

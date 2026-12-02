@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "visits",
     "lab",
     "followup",
+    "modules.testing",
 ]
 
 MIDDLEWARE = [

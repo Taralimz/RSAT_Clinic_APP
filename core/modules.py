@@ -28,6 +28,10 @@ class ModuleSpec:
     record_permission: Perm
     # Called inside the transaction after a service record is created.
     on_start: Optional[Callable] = None
+    # Called before the encounter finishes, as before_close(record, note). Raises an
+    # error with a Thai message to block, or returns True when something is still
+    # pending and the note explains it.
+    before_close: Optional[Callable] = None
 
 
 _REGISTRY: dict[str, ModuleSpec] = {}

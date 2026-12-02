@@ -15,6 +15,7 @@ from core.auth_views import (
 from core.views import healthz
 from followup import views as followup_views
 from lab import views as lab_views
+from modules.testing import views as testing_views
 from visits import views as visit_views
 
 urlpatterns = [
@@ -39,7 +40,7 @@ urlpatterns = [
     path("sessions/<int:session_id>/close/", visit_views.session_close, name="session_close"),
     path("queue/", visit_views.queue_board, name="queue_board"),
     path("visits/<int:visit_id>/move/", visit_views.visit_move, name="visit_move"),
-    path("visits/<int:visit_id>/pretest/", visit_views.pretest, name="pretest"),
+    path("visits/<int:visit_id>/pretest/", testing_views.pretest, name="pretest"),
     path("settings/options/", settings_views.option_list, name="option_list"),
     path("settings/tests/", settings_views.test_type_list, name="test_type_list"),
     path("settings/tests/<int:test_type_id>/", settings_views.test_type_detail, name="test_type_detail"),
@@ -50,7 +51,7 @@ urlpatterns = [
     path("lab/results/<int:result_set_id>/", lab_views.result_review, name="result_review"),
     path("visits/<int:visit_id>/results/", lab_views.visit_results, name="visit_results"),
     path("visits/<int:visit_id>/slip/", lab_views.result_slip, name="result_slip"),
-    path("visits/<int:visit_id>/posttest/", followup_views.posttest, name="posttest"),
+    path("visits/<int:visit_id>/posttest/", testing_views.posttest, name="posttest"),
     path("referrals/", followup_views.referral_list, name="referral_list"),
     path("referrals/<int:referral_id>/", followup_views.referral_detail, name="referral_detail"),
     path("settings/modules/", settings_views.service_module_list, name="service_module_list"),

@@ -4,18 +4,26 @@ from django_otp import DEVICE_ID_SESSION_KEY
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.context import site_scope
-from core.models import Role, Site, User, UserSite
+from core.models import Role, ServiceModule, Site, SiteServiceModule, User, UserSite
 from tests.sample.models import SampleRecord
+
+
+def _site(code, name):
+    """A fictional site offering the testing module, like every site at migration time."""
+    site = Site.objects.create(code=code, name=name, status=Site.Status.ACTIVE)
+    with site_scope({site.pk}):
+        SiteServiceModule.objects.create(site=site, module=ServiceModule.objects.get(code="testing"))
+    return site
 
 
 @pytest.fixture
 def site_a(db):
-    return Site.objects.create(code="TA", name="สาขาสมมติ A", status=Site.Status.ACTIVE)
+    return _site("TA", "สาขาสมมติ A")
 
 
 @pytest.fixture
 def site_b(db):
-    return Site.objects.create(code="TB", name="สาขาสมมติ B", status=Site.Status.ACTIVE)
+    return _site("TB", "สาขาสมมติ B")
 
 
 @pytest.fixture

@@ -54,6 +54,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `core/events.py` | Domain event ระหว่าง Module (`domain_event` บันทึกได้อย่างเดียว payload มีเฉพาะ id) |
 | `visits/encounter.py` | Encounter Engine: `service_record`, `service_episode`, เพิ่ม/จบ/ยกเลิกบริการ |
 | `modules/` | Service Module แต่ละตัว ห้าม import กันเอง (ดู docs/architecture.md) |
+| `modules/testing/` | Module ตรวจ HIV/STI: Pre-test (`pretest.py`), การแจ้งผลและ hook ปิด Encounter (`notification.py`), หน้า Pre/Post-test |
 | `followup/linkage.py` | M6 ส่งต่อและ Linkage: สถานะ (`referral_event`), ปลายทาง (`referral_facility`), จำนวนวันถึงเริ่มยา, เกณฑ์เตือน และสิทธิ์ตามการมอบหมาย |
 | `core/settings_views.py` | หน้าจัดการตัวเลือกและแคตตาล็อกการตรวจ |
 | `templates/` | หน้าจอ Django |

@@ -4,7 +4,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from core.context import actor_context, site_scope
-from core.models import Role, Site, User, UserSite
+from core.models import Role, ServiceModule, Site, SiteServiceModule, User, UserSite
 from core.staff import issue_temporary_password
 from followup.models import AppointmentType, ResultFollowUp
 from followup.services import add_result_follow_up
@@ -50,6 +50,10 @@ class Command(BaseCommand):
             site = Site.objects.create(
                 code=SITE_CODE, name="สาขาทดลอง (ข้อมูลสมมติ)", status=Site.Status.ACTIVE
             )
+            with site_scope({site.pk}):
+                SiteServiceModule.objects.create(
+                    site=site, module=ServiceModule.objects.get(code="testing")
+                )
             accounts = {}
             for username, role, license_number, purpose in USERS:
                 user = User(username=username, license_number=license_number)

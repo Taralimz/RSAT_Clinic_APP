@@ -33,7 +33,7 @@ from lab.workflow import (
 from rules.models import Rule
 from tests.lab_helpers import choice_test, collect, confirm, lab_users, report, staff
 from visits.models import ServiceSession, Visit
-from visits.pretest import save_pretest
+from modules.testing.pretest import save_pretest
 from visits.services import VisitError, move_visit, open_session, start_visit
 
 S = Visit.Status
