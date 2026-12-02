@@ -204,7 +204,7 @@ def test_csv_export_is_audited_and_has_no_identifiers(login_as, site_a, counselo
     body = response.content.decode("utf-8")
     assert body.startswith("﻿") and "HIV" in body
     assert client_row.uic not in body and "กมล" not in body
-    assert AuditLog.objects.filter(action="export_report", user=me_a).count() == 1
+    assert AuditLog.objects.filter(action="export_report", user=me_a, site=site_a).count() == 1
 
 
 def test_case_list_uses_reference_code_and_is_audited(login_as, site_a, counselor, hiv_config, me_a):
@@ -214,7 +214,7 @@ def test_case_list_uses_reference_code_and_is_audited(login_as, site_a, counselo
     assert client_row.report_ref in page
     assert client_row.uic not in page
     assert page.count("<tr>") == 2  # header + one positive
-    assert AuditLog.objects.filter(action="view_case_list", user=me_a).exists()
+    assert AuditLog.objects.filter(action="view_case_list", user=me_a, site=site_a).exists()
 
 
 def test_case_list_needs_case_permission_and_valid_filters(login_as, site_a, admin):
@@ -284,3 +284,14 @@ def test_dashboard_counts_today_for_current_site(login_as, site_a, counselor, hi
     page = login_as(sa).get("/reports/today/").content.decode()
     assert "ภาพรวมวันนี้" in page
     assert login_as(counselor).get("/reports/today/").status_code == 403
+
+
+def test_site_admin_sees_report_access_to_their_site(login_as, site_a, site_b, me_a):
+    sa = staff("fictional_sa", site_a, "SA")
+    staff("fictional_me", site_b, "ME")  # the same ME also reports on site B
+    client = login_as(me_a)
+    client.post("/site/select/", {"site": site_a.pk})
+    client.get("/reports/cases/?group=hiv&category=positive")
+    entries = AuditLog.objects.filter(action="view_case_list", user=me_a)
+    assert set(entries.values_list("site_id", flat=True)) == {site_a.pk, site_b.pk}
+    assert "fictional_me" in login_as(sa).get("/audit/?action=view_case_list").content.decode()

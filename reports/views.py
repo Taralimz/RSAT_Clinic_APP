@@ -18,6 +18,12 @@ EXPORT = "export_report"
 VIEW_CASES = "view_case_list"
 
 
+def _record_per_site(action, model_label, sites, detail):
+    """One entry per site covered, so each site admin sees access to their site's data."""
+    for site_id in sorted(sites):
+        audit.record(action, model_label=model_label, object_pk="-", site_id=site_id, detail=detail)
+
+
 def _date(value, default):
     try:
         return date.fromisoformat(value) if value else default
@@ -66,11 +72,11 @@ def _case_sites():
 def report_csv(request):
     start, end, sites = _query(request)
     result = indicators.summary(sites, start, end)
-    audit.record(
+    _record_per_site(
         EXPORT,
-        model_label="reports.Summary",
-        object_pk="-",
-        detail=f"{start:%Y-%m-%d}..{end:%Y-%m-%d} sites={','.join(result.site_codes)}",
+        "reports.Summary",
+        sites,
+        f"{start:%Y-%m-%d}..{end:%Y-%m-%d} sites={','.join(result.site_codes)}",
     )
     response = HttpResponse(indicators.to_csv(result), content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="report-{start:%Y%m%d}-{end:%Y%m%d}.csv"'
@@ -89,11 +95,11 @@ def case_list(request):
     ).exists() or category not in {"", *ResultClass.Category.values}:
         raise Http404
     cases = indicators.case_list(sites, start, end, group, category)
-    audit.record(
+    _record_per_site(
         VIEW_CASES,
-        model_label="reports.Case",
-        object_pk="-",
-        detail=f"{group}/{category or 'all'} {start:%Y-%m-%d}..{end:%Y-%m-%d} rows={len(cases)}",
+        "reports.Case",
+        sites,
+        f"{group}/{category or 'all'} {start:%Y-%m-%d}..{end:%Y-%m-%d} rows={len(cases)}",
     )
     context = {"cases": cases, "group": group, "category": category, "start": start, "end": end}
     return render(request, "reports/cases.html", context)

@@ -299,3 +299,19 @@ def test_unknown_action_is_not_found(login_as, site_a, reception, client_a, kind
     appointment = make(reception, site_a, client_a, kind)
     response = login_as(reception).post(f"/appointments/{appointment.pk}/", {"action": "forged"})
     assert response.status_code == 404
+
+
+def test_messages_show_with_their_own_level(login_as, site_a, reception, client_a, kind):
+    client = login_as(reception)
+    ok = client.post(
+        f"/clients/{client_a.pk}/appointments/",
+        {"appointment_type": kind.pk, "due_date": today().isoformat()},
+        follow=True,
+    ).content.decode()
+    assert '<p class="info" role="status">บันทึกนัดแล้ว</p>' in ok
+    bad = client.post(
+        f"/clients/{client_a.pk}/appointments/",
+        {"appointment_type": kind.pk, "due_date": "2000-01-01"},
+        follow=True,
+    ).content.decode()
+    assert '<p class="error" role="alert">วันนัดต้องไม่ก่อนวันนี้</p>' in bad

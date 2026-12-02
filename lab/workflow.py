@@ -61,7 +61,9 @@ def record_specimen(visit_id, method, collected_at):
             group=ChoiceOption.Group.SPECIMEN_METHOD, code=method, is_active=True
         ).exists():
             raise LabError("เลือกวิธีเก็บตัวอย่าง")
-        if collected_at > timezone.now() or collected_at < visit.created_at:
+        # The form records minutes only, so the visit start is compared at minute level.
+        visit_minute = visit.created_at.replace(second=0, microsecond=0)
+        if collected_at > timezone.now() or collected_at < visit_minute:
             raise LabError("เวลาเก็บต้องอยู่ระหว่างเวลาเริ่ม Visit และเวลาปัจจุบัน")
         orders = list(LabOrder.objects.filter(visit=visit, specimen__isnull=True))
         if not orders:

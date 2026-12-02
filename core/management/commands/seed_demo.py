@@ -20,6 +20,10 @@ USERS = [
     ("demo_lab", "LAB", "", "เก็บตัวอย่าง รายงานผล"),
     ("demo_mt", "MT", "DEMO-MT-001", "ยืนยันผล Lab"),
     ("demo_md", "MD", "DEMO-MD-001", "บันทึกการรักษา และอนุมัติกฎ"),
+    ("demo_rec", "REC", "", "ลงทะเบียน คิว นัดหมาย"),
+    ("demo_lnk", "LNK", "", "ติดตามส่งต่อเฉพาะเคสที่ได้รับมอบหมาย"),
+    ("demo_sa", "SA", "", "ผู้ดูแลสาขา ภาพรวมวันนี้ Audit log"),
+    ("demo_me", "ME", "", "รายงานและตัวชี้วัด"),
 ]
 # Fictional logic for trying the screens. It is not a real testing algorithm.
 LOGIC = {

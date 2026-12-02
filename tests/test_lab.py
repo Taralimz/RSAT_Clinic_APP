@@ -157,6 +157,19 @@ def test_collection_time_must_be_real(in_site, site_a, counselor, plain_test, of
         record_specimen(visit.pk, "venous_blood", timezone.now() + offset)
 
 
+def test_collection_in_the_minute_the_visit_started_is_accepted(
+    in_site, site_a, counselor, plain_test
+):
+    """The form takes minutes only, so its own default must pass right after check-in."""
+    visit = visit_at_specimen(site_a, counselor, [plain_test])
+    same_minute = timezone.localtime(visit.created_at).replace(second=0, microsecond=0)
+    reporter, _ = lab_users(site_a)
+    with actor_context(reporter.pk):
+        with pytest.raises(LabError):
+            record_specimen(visit.pk, "venous_blood", same_minute - timedelta(minutes=1))
+        assert record_specimen(visit.pk, "venous_blood", same_minute).collected_at == same_minute
+
+
 def test_unknown_collection_method_is_rejected(in_site, site_a, counselor, plain_test):
     visit = visit_at_specimen(site_a, counselor, [plain_test])
     reporter, _ = lab_users(site_a)
