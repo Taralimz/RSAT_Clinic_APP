@@ -22,6 +22,7 @@ from lab.services import (
     set_interpretation_rule,
     toggle_active,
 )
+from followup.linkage import alert_days, save_alert_days
 from followup.models import AppointmentType, ResultFollowUp
 from followup.services import FollowUpError, add_result_follow_up, save_appointment_type
 from followup.services import toggle_active as toggle_follow_up
@@ -188,6 +189,13 @@ def test_type_detail(request, test_type_id):
 @require_http_methods(["GET", "POST"])
 def appointment_type_list(request):
     _require_system_manage()
+    if request.method == "POST" and request.POST.get("action") == "alert_days":
+        try:
+            with transaction.atomic():
+                save_alert_days(_window_days(request.POST.get("alert_days", "")))
+        except (ValueError, FollowUpError):
+            messages.error(request, "จำนวนวันต้องอยู่ระหว่าง 1–365")
+        return redirect("appointment_type_list")
     if request.method == "POST":
         existing = None
         if request.POST.get("appointment_type"):
@@ -213,7 +221,7 @@ def appointment_type_list(request):
         except IntegrityError:
             messages.error(request, "รหัสนี้มีอยู่แล้ว")
         return redirect("appointment_type_list")
-    context = {"appointment_types": AppointmentType.objects.all()}
+    context = {"appointment_types": AppointmentType.objects.all(), "alert_days": alert_days()}
     return render(request, "settings/appointment_types.html", context)
 
 

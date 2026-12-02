@@ -28,6 +28,8 @@ NOT_SERVICE_TABLES = {
     "TestKit",
     "AppointmentType",
     "ResultFollowUp",
+    # One system-wide number (alert days), no client data. See D66.
+    "LinkageSetting",
 }
 # django_otp tables hold staff credentials, not service data.
 

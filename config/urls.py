@@ -51,6 +51,9 @@ urlpatterns = [
     path("visits/<int:visit_id>/results/", lab_views.visit_results, name="visit_results"),
     path("visits/<int:visit_id>/slip/", lab_views.result_slip, name="result_slip"),
     path("visits/<int:visit_id>/posttest/", followup_views.posttest, name="posttest"),
+    path("referrals/", followup_views.referral_list, name="referral_list"),
+    path("referrals/<int:referral_id>/", followup_views.referral_detail, name="referral_detail"),
+    path("settings/facilities/", followup_views.facility_list, name="facility_list"),
     path("settings/appointment-types/", settings_views.appointment_type_list, name="appointment_type_list"),
     # Admin has its own password form, which must not sidestep the login flow above.
     path("admin/login/", RedirectView.as_view(pattern_name="login")),

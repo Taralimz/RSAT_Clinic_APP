@@ -58,8 +58,31 @@ class ResultNotification(SiteScopedModel):
         ordering = ["pk"]
 
 
+class ReferralFacility(SiteScopedModel):
+    """A destination hospital or clinic in the site's local network."""
+
+    name = models.CharField("ชื่อสถานพยาบาล", max_length=200)
+    is_active = models.BooleanField("ใช้งานอยู่", default=True)
+
+    class Meta:
+        db_table = "referral_facility"
+        ordering = ["name", "pk"]
+
+    def __str__(self):
+        return self.name
+
+
+class LinkageSetting(AuditedModel):
+    """System-wide linkage settings. One row, pk=1, so every site is measured the same."""
+
+    alert_days = models.PositiveIntegerField("เตือนเมื่อยังไม่เริ่มยาเกิน (วัน)", default=7)
+
+    class Meta:
+        db_table = "linkage_setting"
+
+
 class Referral(SiteScopedModel):
-    """Referral and linkage. Full tracking screens come with M6."""
+    """Referral and linkage, from result known to treatment started."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "รอส่งต่อ"
@@ -78,9 +101,34 @@ class Referral(SiteScopedModel):
     status = models.CharField(
         "สถานะ", max_length=20, choices=Status.choices, default=Status.PENDING
     )
+    facility = models.ForeignKey(
+        ReferralFacility,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="referrals",
+        verbose_name="สถานพยาบาลปลายทาง",
+    )
+    insurance_right = models.CharField("สิทธิการรักษา", max_length=50, blank=True)
+    treatment_started_on = models.DateField("วันเริ่มยา", null=True, blank=True)
+    destination_response = models.TextField("ผลตอบกลับจากปลายทาง", blank=True)
 
     class Meta:
         db_table = "referral"
+
+
+class ReferralEvent(SiteScopedModel):
+    """Status history of a referral. Append-only, enforced by a database trigger."""
+
+    referral = models.ForeignKey(Referral, on_delete=models.PROTECT, related_name="events")
+    from_status = models.CharField("จากสถานะ", max_length=20, choices=Referral.Status.choices)
+    to_status = models.CharField("เป็นสถานะ", max_length=20, choices=Referral.Status.choices)
+    event_date = models.DateField("วันที่")
+    note = models.TextField("หมายเหตุ", blank=True)
+
+    class Meta:
+        db_table = "referral_event"
+        ordering = ["pk"]
 
 
 class Appointment(SiteScopedModel):

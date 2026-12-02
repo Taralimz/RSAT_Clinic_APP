@@ -50,6 +50,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `lab/workflow.py` | เก็บตัวอย่าง, รายงานผล, ยืนยันผลสองคน, แปลผล และแก้ผล |
 | `lab/services.py` | จัดการแคตตาล็อก (Super admin) |
 | `followup/` | การแจ้งผล, งานต่ออัตโนมัติ, `referral`, `appointment`, `treatment` และประเภทนัด |
+| `followup/linkage.py` | M6 ส่งต่อและ Linkage: สถานะ (`referral_event`), ปลายทาง (`referral_facility`), จำนวนวันถึงเริ่มยา, เกณฑ์เตือน และสิทธิ์ตามการมอบหมาย |
 | `core/settings_views.py` | หน้าจัดการตัวเลือกและแคตตาล็อกการตรวจ |
 | `templates/` | หน้าจอ Django |
 | `rules/logic.py` | ตัวประมวลผลกฎรูปแบบ JsonLogic แบบเข้มงวด |

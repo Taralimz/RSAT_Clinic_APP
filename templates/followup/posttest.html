@@ -25,7 +25,7 @@
 
 <h2>งานต่อที่ระบบสร้าง</h2>
 <ul>
-  {% for referral in referrals %}<li>ส่งต่อ: {{ referral.reason }} ({{ referral.get_status_display }})</li>{% endfor %}
+  {% for referral in referrals %}<li>ส่งต่อ: {% if can_link %}<a href="{% url 'referral_detail' referral.pk %}">{{ referral.reason }}</a>{% else %}{{ referral.reason }}{% endif %} ({{ referral.get_status_display }})</li>{% endfor %}
   {% for appointment in appointments %}<li>นัด {{ appointment.appointment_type.name }} วันที่ {{ appointment.due_date|date:"j M Y" }}</li>{% endfor %}
   {% if not referrals and not appointments %}<li>ไม่มี</li>{% endif %}
 </ul>

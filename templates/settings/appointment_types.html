@@ -29,4 +29,12 @@
   <input type="hidden" name="is_active" value="on">
   <button type="submit">เพิ่ม</button>
 </form>
+<h2>เกณฑ์เตือน Linkage</h2>
+<p>ใช้ร่วมกันทุกสาขา เพื่อให้วัดผลแบบเดียวกัน</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="alert_days">
+  <p><label for="id_alert_days">เตือนเมื่อแจ้งผลแล้วยังไม่เริ่มยาเกิน (วัน)</label><input id="id_alert_days" name="alert_days" value="{{ alert_days }}" inputmode="numeric"></p>
+  <button type="submit">บันทึก</button>
+</form>
 {% endblock %}
