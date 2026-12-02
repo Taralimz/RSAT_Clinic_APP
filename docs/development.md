@@ -44,7 +44,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `core/auth.py`, `core/auth_views.py` | ล็อกบัญชี, audit การ login, 2FA และรีเซ็ต 2FA |
 | `core/staff.py`, `core/admin_views.py` | จัดการเจ้าหน้าที่และสาขา |
 | `core/current_site.py` | สาขาที่ผู้ใช้กำลังทำงาน (`site_required`) |
-| `clients/forms.py`, `clients/views.py` | หน้ารายการ, ลงทะเบียน, รายละเอียด และเปิดดู PII |
+| `clients/forms.py`, `clients/views.py` | หน้ารายการ (ค้นด้วย UIC หรือ HN), ลงทะเบียน, เปิดดู PII, บันทึก HN และสิทธิการรักษา |
 | `visits/` | รอบบริการ, Encounter (Visit) สถานะทั่วไป (`visit_event`), Encounter Engine (`encounter.py`: เพิ่มบริการ, เลื่อนขั้น, episode, `service_step_event`) และกระดานคิว |
 | `lab/models.py` | แคตตาล็อก (`test_type`, `assay`, `assay_option`, `test_kit`), `specimen`, `lab_order`, `result_set`, `result_value`, `diagnosis` |
 | `lab/workflow.py` | เก็บตัวอย่าง, รายงานผล, ยืนยันผลสองคน, แปลผล และแก้ผล |
@@ -64,7 +64,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `rules/services.py` | `evaluate_rule` สำหรับรันกฎเวอร์ชันที่ใช้งานอยู่ |
 | `core/crypto.py`, `core/fields.py` | การเข้ารหัสระดับฟิลด์และ keyed hash |
 | `clients/uic.py` | สร้างและตรวจรูปแบบ UIC |
-| `clients/models.py` | `Client`, `ClientPII`, `ClientSite` |
+| `clients/models.py` | `Client` (รวมสิทธิการรักษา), `ClientPII`, `ClientSite`, `ClientIdentifier` (HN เข้ารหัส), `ClientAssignment` |
 | `clients/services.py` | ลงทะเบียน, ตรวจเคสซ้ำ, ผูกเคสข้ามสาขา และ `reveal_pii` |
 | `tests/` | ชุดทดสอบ pytest |
 | `tests/sample/` | ตารางบริการตัวอย่างสำหรับเทสต์เท่านั้น ไม่ถูกติดตั้งในระบบจริง |

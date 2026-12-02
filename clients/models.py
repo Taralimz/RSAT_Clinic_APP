@@ -28,6 +28,11 @@ class Client(SiteScopedModel):
     sex_at_birth = models.CharField("เพศกำเนิด", max_length=50, blank=True)
     gender_identity = models.CharField("อัตลักษณ์ทางเพศ", max_length=50, blank=True)
     nationality = models.CharField("สัญชาติ", max_length=50, blank=True)
+    # A ChoiceOption code (group insurance_right). One value for the person, edited
+    # through clients.services.set_insurance_right from any site linked to them (D81).
+    insurance_right = models.CharField(
+        "สิทธิการรักษา", max_length=50, blank=True, default="", db_default=""
+    )
     merged_into = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
@@ -82,6 +87,38 @@ class ClientPII(SiteScopedModel):
     class Meta:
         db_table = "client_pii"
         default_manager_name = "objects"
+
+
+class ClientIdentifier(SiteScopedModel):
+    """A secondary identifier, such as an HN, issued by one site (decision A2, D80).
+
+    The value identifies a person, so it is encrypted like client_pii and read only
+    through reveal_pii. The keyed hash lets staff search by it and blocks reuse of
+    the same value for another client at the same site.
+    """
+
+    client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="identifiers")
+    # A ChoiceOption code (group client_identifier), such as "hn".
+    kind = models.CharField("ประเภท", max_length=50)
+    value = EncryptedTextField()
+    value_hash = models.CharField(max_length=64, db_index=True)
+
+    audit_sensitive_fields = frozenset({"value", "value_hash"})
+
+    class Meta:
+        db_table = "client_identifier"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["kind", "site", "value_hash"],
+                condition=Q(deleted_at__isnull=True),
+                name="unique_identifier_value_per_site",
+            ),
+            models.UniqueConstraint(
+                fields=["client", "kind", "site"],
+                condition=Q(deleted_at__isnull=True),
+                name="one_identifier_per_client_kind_site",
+            ),
+        ]
 
 
 class ClientAssignment(SiteScopedModel):

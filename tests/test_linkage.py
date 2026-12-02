@@ -67,7 +67,7 @@ def as_user(user, site):
 def with_facility(referral, facility, user):
     with as_user(user, referral.site):
         return update_details(
-            referral.pk, facility_id=facility.pk, insurance_right="uc", destination_response=""
+            referral.pk, facility_id=facility.pk, destination_response=""
         )
 
 
@@ -117,7 +117,7 @@ def test_closed_referral_never_changes(closed, referral, facility, counselor):
             change_status(referral.pk, S.LOST, note="สมมติ")
         with pytest.raises(FollowUpError):
             update_details(
-                referral.pk, facility_id=None, insurance_right="", destination_response="x"
+                referral.pk, facility_id=None, destination_response="x"
             )
 
 
@@ -273,14 +273,14 @@ def test_facility_of_another_site_is_rejected(referral, counselor, site_b):
     with actor_context(sa_b.pk), site_scope({site_b.pk}):
         other = save_facility(site_b, name="โรงพยาบาลสมมติ B")
     with as_user(counselor, referral.site), pytest.raises(FollowUpError):
-        update_details(referral.pk, facility_id=other.pk, insurance_right="", destination_response="")
+        update_details(referral.pk, facility_id=other.pk, destination_response="")
 
 
-def test_insurance_right_must_be_a_configured_option(referral, facility, counselor):
-    with as_user(counselor, referral.site), pytest.raises(FollowUpError):
-        update_details(
-            referral.pk, facility_id=facility.pk, insurance_right="made_up", destination_response=""
-        )
+def test_insurance_right_must_be_a_configured_option(referral, counselor):
+    from clients.services import ClientDataError, set_insurance_right
+
+    with as_user(counselor, referral.site), pytest.raises(ClientDataError):
+        set_insurance_right(referral.client_id, referral.site, "made_up")
 
 
 def test_facility_cannot_be_cleared_once_sent(referral, facility, counselor):
@@ -288,7 +288,7 @@ def test_facility_cannot_be_cleared_once_sent(referral, facility, counselor):
     with as_user(counselor, referral.site):
         change_status(referral.pk, S.SENT)
         with pytest.raises(FollowUpError):
-            update_details(referral.pk, facility_id=None, insurance_right="", destination_response="")
+            update_details(referral.pk, facility_id=None, destination_response="")
 
 
 def test_only_site_settings_role_manages_facilities(site_a, counselor):
@@ -312,12 +312,15 @@ def test_referral_pages_for_counselor(login_as, referral, facility, counselor):
     client = login_as(counselor)
     assert referral.client.uic in client.get("/referrals/").content.decode()
     url = f"/referrals/{referral.pk}/"
-    client.post(url, {"action": "details", "facility": facility.pk, "insurance_right": "uc"})
+    client.post(url, {"action": "details", "facility": facility.pk})
+    client.post(url, {"action": "insurance", "insurance_right": "uc"})
     client.post(url, {"action": "status", "status": "sent"})
     page = client.get(url).content.decode()
     assert "โรงพยาบาลสมมติ" in page and "ส่งแล้ว" in page
     with site_scope({referral.site_id}):
         assert Referral.objects.get().status == S.SENT
+        referral.client.refresh_from_db()
+    assert referral.client.insurance_right == "uc"
 
 
 def test_unassigned_worker_gets_404_on_detail(login_as, referral, worker):

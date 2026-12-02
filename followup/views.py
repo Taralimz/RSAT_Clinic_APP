@@ -6,7 +6,7 @@ from django.http import Http404
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
-from clients.services import nickname_visible_ids
+from clients.services import ClientDataError, nickname_visible_ids, set_insurance_right
 from core.current_site import site_required
 from core.models import ChoiceOption, User
 from core.permissions import FULL, Perm, site_levels
@@ -86,9 +86,16 @@ def _handle_referral_post(request, referral):
         linkage.update_details(
             referral.pk,
             facility_id=_optional_id(request.POST.get("facility", "")),
-            insurance_right=request.POST.get("insurance_right", "")[:50],
             destination_response=request.POST.get("destination_response", "")[:2000],
         )
+    elif action == "insurance":
+        # The right belongs to the person (D81), so it is saved on the client.
+        try:
+            set_insurance_right(
+                referral.client_id, request.site, request.POST.get("insurance_right", "")[:50]
+            )
+        except ClientDataError as problem:
+            raise linkage.FollowUpError(str(problem)) from None
     elif action == "assign":
         user = User.objects.filter(pk=_optional_id(request.POST.get("user", "")) or 0).first()
         if user is None:
@@ -138,7 +145,7 @@ def referral_detail(request, referral_id):
             ChoiceOption.objects.filter(group=ChoiceOption.Group.INSURANCE_RIGHT).values_list(
                 "code", "label"
             )
-        ).get(referral.insurance_right, ""),
+        ).get(referral.client.insurance_right, ""),
         "can_assign": can_assign,
         "assignments": linkage.assignments(referral),
         "assignable": linkage.assignable_staff(referral.site_id) if can_assign else [],

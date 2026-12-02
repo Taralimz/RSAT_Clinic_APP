@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 
-from clients.models import Client, ClientAssignment, ClientPII, ClientSite
+from clients.models import Client, ClientAssignment, ClientIdentifier, ClientPII, ClientSite
 from clients.uic import (
     candidate_uics,
     first_available_uic,
@@ -23,7 +23,7 @@ from core import audit
 from core.context import get_actor_id, site_scope
 from core.crypto import keyed_hash
 from core.fields import Sealed
-from core.models import UserSite
+from core.models import ChoiceOption, UserSite
 from core.permissions import (
     ASSIGNED,
     FULL,
@@ -305,7 +305,135 @@ def reveal_pii(client_id, reason=""):
         raise Client.DoesNotExist("Client is not accessible")
     pii = ClientPII.all_sites.get(client=client)
     audit.log_access(pii, detail=reason)
-    return {
+    revealed = {
         name: value.reveal() if isinstance(value, Sealed) else value
         for name, value in ((name, getattr(pii, name)) for name in ClientPII.ENCRYPTED_FIELDS)
     }
+    revealed["identifiers"] = _reveal_identifiers(client, reason)
+    return revealed
+
+
+def _reveal_identifiers(client, reason):
+    """Identifiers issued by sites where the actor may reveal PII, each access logged."""
+    labels = _option_labels(ChoiceOption.Group.CLIENT_IDENTIFIER)
+    sites = set(site_levels(Perm.PII_REVEAL))
+    rows = []
+    with site_scope(sites):
+        identifiers = ClientIdentifier.objects.filter(client=client).select_related("site")
+        for identifier in identifiers.order_by("site__code", "kind"):
+            audit.log_access(identifier, detail=reason)
+            rows.append(
+                (labels.get(identifier.kind, identifier.kind), identifier.site.name,
+                 identifier.value.reveal())
+            )
+    return rows
+
+
+def _option_labels(group):
+    return dict(ChoiceOption.objects.filter(group=group).values_list("code", "label"))
+
+
+# Identifiers (HN) and insurance right (R4a)
+
+
+class ClientDataError(Exception):
+    """A rule about client data was broken. The message is Thai text for the user."""
+
+
+def _client_at_site(client_id, site):
+    """The client, only if reachable at this site (home or linked)."""
+    with site_scope({site.pk}):
+        client = Client.objects.filter(pk=client_id).first()
+    if client is None:
+        raise Client.DoesNotExist("Client is not reachable at this site")
+    return client
+
+
+def _identifier_hash(kind, value):
+    return keyed_hash(f"identifier_{kind}", value)
+
+
+def set_identifier(client_id, site, kind, value):
+    """Record or replace the client's identifier of this kind issued by this site."""
+    require_site_permission(Perm.CLIENT_EDIT, site.pk)
+    client = _client_at_site(client_id, site)
+    value = value.strip()
+    if not ChoiceOption.objects.filter(
+        group=ChoiceOption.Group.CLIENT_IDENTIFIER, code=kind, is_active=True
+    ).exists():
+        raise ClientDataError("ประเภทตัวระบุไม่ถูกต้อง")
+    if not value or len(value) > 50:
+        raise ClientDataError("กรอกตัวระบุ 1–50 ตัวอักษร")
+    value_hash = _identifier_hash(kind, value)
+    with site_scope({site.pk}), transaction.atomic():
+        taken = ClientIdentifier.objects.filter(kind=kind, value_hash=value_hash)
+        if taken.exclude(client=client).exists():
+            raise ClientDataError("ตัวระบุนี้ใช้กับผู้รับบริการคนอื่นที่สาขานี้แล้ว")
+        current = (
+            ClientIdentifier.objects.select_for_update().filter(client=client, kind=kind).first()
+        )
+        if current is not None:
+            if current.value_hash == value_hash:
+                return current
+            current.delete()
+        try:
+            with transaction.atomic():
+                return ClientIdentifier.objects.create(
+                    site=site, client=client, kind=kind, value=value, value_hash=value_hash
+                )
+        except IntegrityError:
+            raise ClientDataError("ตัวระบุนี้ใช้กับผู้รับบริการคนอื่นที่สาขานี้แล้ว") from None
+
+
+def identifier_kinds_at(client_id, site):
+    """Kinds of identifier this site has recorded for the client. Values stay hidden."""
+    with site_scope({site.pk}):
+        return set(
+            ClientIdentifier.objects.filter(client_id=client_id).values_list("kind", flat=True)
+        )
+
+
+def clients_with_identifier(site, value):
+    """Ids of clients at this site whose identifier of any kind equals the value."""
+    value = value.strip()
+    if not value:
+        return []
+    kinds = ChoiceOption.objects.filter(
+        group=ChoiceOption.Group.CLIENT_IDENTIFIER
+    ).values_list("code", flat=True)
+    hashes = [_identifier_hash(kind, value) for kind in kinds]
+    with site_scope({site.pk}):
+        return list(
+            ClientIdentifier.objects.filter(value_hash__in=hashes).values_list("client_id", flat=True)
+        )
+
+
+def can_edit_insurance_right(site_id):
+    return any(
+        site_levels(perm).get(site_id) is not None
+        for perm in (Perm.CLIENT_EDIT, Perm.LINKAGE_MANAGE)
+    )
+
+
+def set_insurance_right(client_id, site, code):
+    """Set the person's insurance right from any site the client is linked to (D81).
+
+    The client row lives at the home site, so this is a defined cross-site write:
+    the actor must hold client.edit or linkage.manage at the working site and must
+    be able to view the client there. The audit entry records every change.
+    """
+    if not can_edit_insurance_right(site.pk):
+        raise PermissionDenied("Missing permission: client.edit or linkage.manage")
+    _client_at_site(client_id, site)
+    with site_scope({site.pk}):
+        if not viewable_clients().filter(pk=client_id).exists():
+            raise Client.DoesNotExist("Client is not available to this user")
+    if code and not ChoiceOption.objects.filter(
+        group=ChoiceOption.Group.INSURANCE_RIGHT, code=code, is_active=True
+    ).exists():
+        raise ClientDataError("สิทธิการรักษาไม่ถูกต้อง")
+    client = Client.all_sites.get(pk=client_id)
+    with site_scope({client.site_id}):
+        client.insurance_right = code
+        client.save()
+    return client

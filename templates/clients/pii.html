@@ -10,6 +10,9 @@
   <tr><th>เบอร์โทร</th><td>{{ pii.phone|default:"-" }}</td></tr>
   <tr><th>LINE</th><td>{{ pii.line_id|default:"-" }}</td></tr>
   <tr><th>ที่อยู่</th><td>{{ pii.address|default:"-" }}</td></tr>
+  {% for label, site_name, value in pii.identifiers %}
+  <tr><th>{{ label }} ({{ site_name }})</th><td>{{ value }}</td></tr>
+  {% endfor %}
 </table>
 <p><a href="{% url 'client_detail' client_id %}">กลับ</a></p>
 {% endblock %}

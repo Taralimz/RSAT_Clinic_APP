@@ -12,8 +12,14 @@ from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 from django.utils import timezone
 
-from clients.services import nickname_visible_ids, viewable_clients
+from clients.services import (
+    can_edit_insurance_right,
+    identifier_kinds_at,
+    nickname_visible_ids,
+    viewable_clients,
+)
 from core.context import site_scope
+from core.models import ChoiceOption
 from core.modules import Alert, TimelineItem, get_spec, usable_modules, viewable_modules
 from core.permissions import Perm, site_levels
 from followup import linkage
@@ -42,6 +48,11 @@ class Profile:
     referrals: list | None = None
     unfinished: object = None
     addable_modules: list = field(default_factory=list)
+    insurance_label: str = ""
+    rights: list = field(default_factory=list)
+    identifiers: list = field(default_factory=list)  # [(code, label, recorded)]
+    can_edit_insurance: bool = False
+    can_edit_identifiers: bool = False
 
 
 def _start_of(day):
@@ -84,9 +95,29 @@ def build_profile(client_id, site):
             profile.addable_modules = [
                 module for module in usable_modules(site.pk) if module.pk not in started
             ]
+    _client_data(profile, client, site)
     profile.timeline.sort(key=lambda item: item.at, reverse=True)
     profile.timeline = profile.timeline[:TIMELINE_LIMIT]
     return profile
+
+
+def _client_data(profile, client, site):
+    """Insurance right (one per person) and which identifiers this site has issued."""
+    rights = ChoiceOption.objects.filter(group=ChoiceOption.Group.INSURANCE_RIGHT)
+    profile.insurance_label = dict(rights.values_list("code", "label")).get(
+        client.insurance_right, ""
+    )
+    profile.can_edit_insurance = can_edit_insurance_right(site.pk)
+    if profile.can_edit_insurance:
+        profile.rights = list(rights.filter(is_active=True))
+    recorded = identifier_kinds_at(client.pk, site)
+    profile.identifiers = [
+        (option.code, option.label, option.code in recorded)
+        for option in ChoiceOption.objects.filter(
+            group=ChoiceOption.Group.CLIENT_IDENTIFIER, is_active=True
+        )
+    ]
+    profile.can_edit_identifiers = site_levels(Perm.CLIENT_EDIT).get(site.pk) is not None
 
 
 def _module_sections(profile, client, site, modules):

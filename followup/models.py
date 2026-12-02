@@ -91,7 +91,6 @@ class Referral(SiteScopedModel):
         related_name="referrals",
         verbose_name="สถานพยาบาลปลายทาง",
     )
-    insurance_right = models.CharField("สิทธิการรักษา", max_length=50, blank=True)
     treatment_started_on = models.DateField("วันเริ่มยา", null=True, blank=True)
     destination_response = models.TextField("ผลตอบกลับจากปลายทาง", blank=True)
 

@@ -14,7 +14,7 @@ from django.utils import timezone
 from clients.models import ClientAssignment
 from clients.services import assign_client
 from core.context import get_actor_id
-from core.models import ChoiceOption, UserSite
+from core.models import UserSite
 from core.permissions import (
     ASSIGNED,
     FULL,
@@ -167,7 +167,7 @@ def change_status(referral_id, status, *, event_date=None, note=""):
         return referral
 
 
-def update_details(referral_id, *, facility_id, insurance_right, destination_response):
+def update_details(referral_id, *, facility_id, destination_response):
     with transaction.atomic():
         referral = _locked_referral(referral_id)
         if referral.status in CLOSED:
@@ -181,12 +181,7 @@ def update_details(referral_id, *, facility_id, insurance_right, destination_res
                 raise FollowUpError("สถานพยาบาลปลายทางไม่ถูกต้อง")
         if referral.status != S.PENDING and facility is None:
             raise FollowUpError("ส่งต่อแล้วต้องมีสถานพยาบาลปลายทาง")
-        if insurance_right and not ChoiceOption.objects.filter(
-            group=ChoiceOption.Group.INSURANCE_RIGHT, code=insurance_right, is_active=True
-        ).exists():
-            raise FollowUpError("สิทธิการรักษาไม่ถูกต้อง")
         referral.facility = facility
-        referral.insurance_right = insurance_right
         referral.destination_response = destination_response.strip()
         referral.save()
         return referral

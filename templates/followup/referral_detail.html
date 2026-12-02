@@ -25,6 +25,17 @@
   <button type="submit">บันทึกสถานะ</button>
 </form>
 
+<h2>สิทธิการรักษา</h2>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="insurance">
+  <p><label for="id_right">สิทธิการรักษาของผู้รับบริการ (ใช้ร่วมกันทุกสาขา)</label>
+    <select id="id_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
+      {% for right in rights %}<option value="{{ right.code }}"{% if right.code == referral.client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
+    </select></p>
+  <button type="submit">บันทึกสิทธิ</button>
+</form>
+
 <h2>ปลายทางและผลตอบกลับ</h2>
 <form method="post">
   {% csrf_token %}
@@ -32,10 +43,6 @@
   <p><label for="id_facility">สถานพยาบาลปลายทาง</label>
     <select id="id_facility" name="facility"><option value="">ยังไม่ระบุ</option>
       {% for facility in facilities %}<option value="{{ facility.pk }}"{% if facility.pk == referral.facility_id %} selected{% endif %}>{{ facility.name }}</option>{% endfor %}
-    </select></p>
-  <p><label for="id_right">สิทธิการรักษา</label>
-    <select id="id_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
-      {% for right in rights %}<option value="{{ right.code }}"{% if right.code == referral.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
     </select></p>
   <p><label for="id_response">ผลตอบกลับจากปลายทาง (ห้ามใส่ชื่อหรือเลขบัตร)</label><textarea id="id_response" name="destination_response" maxlength="2000">{{ referral.destination_response }}</textarea></p>
   <button type="submit">บันทึก</button>

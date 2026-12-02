@@ -130,3 +130,36 @@ def test_r2b_moves_testing_steps_to_service_records_and_back():
         ) == ["registration", "pretest", "specimen", "waiting_result", "posttest", "done"]
     finally:
         migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db
+def test_r4a_copies_latest_referral_insurance_right_to_client():
+    try:
+        apps = migrate([
+            ("clients", "0003_client_insurance_right_clientidentifier"),
+            ("followup", "0005_delete_resultnotification"),
+            ("visits", "0010_move_testing_steps_to_service_records"),
+        ])
+        site = apps.get_model("core", "Site").objects.create(code="MB", name="สมมติ", status="active")
+        client_model = apps.get_model("clients", "Client")
+        with_right = client_model.objects.create(site=site, uic="FICTIONR4A1")
+        without = client_model.objects.create(site=site, uic="FICTIONR4A2")
+        session = apps.get_model("visits", "ServiceSession").objects.create(site=site, kind="fixed")
+        visit = apps.get_model("visits", "Visit").objects.create(
+            site=site, client=with_right, session=session, status="done", source="walk_in"
+        )
+        referral = apps.get_model("followup", "Referral")
+        for right in ("social_security", "uc"):
+            referral.objects.create(
+                site=site, client=with_right, visit=visit, reason="สมมติ", insurance_right=right
+            )
+
+        apps = migrate([
+            ("followup", "0006_remove_referral_insurance_right"),
+            ("visits", "0010_move_testing_steps_to_service_records"),
+        ])
+        clients = apps.get_model("clients", "Client").objects
+        assert clients.get(pk=with_right.pk).insurance_right == "uc"
+        assert clients.get(pk=without.pk).insurance_right == ""
+    finally:
+        migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())

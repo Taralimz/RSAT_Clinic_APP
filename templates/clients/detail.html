@@ -5,6 +5,33 @@
 {% if profile.nickname %}<p>ชื่อเล่น: {{ profile.nickname }}</p>{% endif %}
 <p>แสดงเฉพาะข้อมูลของสาขา {{ request.site.name }}</p>
 
+<h2>ข้อมูลผู้รับบริการ</h2>
+<table>
+  <tr><th>สิทธิการรักษา</th><td>{{ profile.insurance_label|default:"ยังไม่ระบุ" }}
+    {% if profile.can_edit_insurance %}
+    <form method="post" action="{% url 'client_insurance' client.pk %}">
+      {% csrf_token %}
+      <label for="id_insurance_right">แก้สิทธิการรักษา</label>
+      <select id="id_insurance_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
+        {% for right in profile.rights %}<option value="{{ right.code }}"{% if right.code == client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
+      </select>
+      <button type="submit">บันทึก</button>
+    </form>
+    {% endif %}</td></tr>
+  {% for code, label, recorded in profile.identifiers %}
+  <tr><th>{{ label }} ของสาขานี้</th><td>{% if recorded %}บันทึกแล้ว (ดูค่าได้ที่ข้อมูลระบุตัวตน){% else %}ยังไม่มี{% endif %}
+    {% if profile.can_edit_identifiers %}
+    <form method="post" action="{% url 'client_identifier' client.pk %}">
+      {% csrf_token %}
+      <input type="hidden" name="kind" value="{{ code }}">
+      <label for="id_identifier_{{ code }}">{% if recorded %}เปลี่ยน{% else %}บันทึก{% endif %} {{ label }}</label>
+      <input id="id_identifier_{{ code }}" name="value" maxlength="50" autocomplete="off">
+      <button type="submit">บันทึก</button>
+    </form>
+    {% endif %}</td></tr>
+  {% endfor %}
+</table>
+
 {% if profile.alerts %}
 <h2>ต้องดำเนินการ</h2>
 <ul>
