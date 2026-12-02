@@ -41,6 +41,17 @@ urlpatterns = [
         name="client_add_service",
     ),
     path("clients/<int:client_id>/referrals/", client360_views.client_refer, name="client_refer"),
+    path(
+        "clients/<int:client_id>/appointments/",
+        client360_views.client_appointment,
+        name="client_appointment",
+    ),
+    path("appointments/", followup_views.appointment_list, name="appointment_list"),
+    path(
+        "appointments/<int:appointment_id>/",
+        followup_views.appointment_detail,
+        name="appointment_detail",
+    ),
     path("clients/<int:client_id>/reveal/", client_views.client_reveal, name="client_reveal"),
     path(
         "clients/<int:client_id>/identifier/",

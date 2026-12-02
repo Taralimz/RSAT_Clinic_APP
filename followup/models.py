@@ -149,7 +149,11 @@ class ReferralEvent(SiteScopedModel):
 
 
 class Appointment(SiteScopedModel):
-    """An appointment. Reminders and the daily task list come with M7."""
+    """An appointment for one service (R4c, D83). Reminders by LINE/SMS come later.
+
+    Only scheduled appointments change. Rescheduling closes this one and points to
+    the new one, so the history of each date stays.
+    """
 
     class Status(models.TextChoices):
         SCHEDULED = "scheduled", "นัดแล้ว"
@@ -163,14 +167,58 @@ class Appointment(SiteScopedModel):
         "visits.Visit", null=True, blank=True, on_delete=models.PROTECT, related_name="appointments"
     )
     appointment_type = models.ForeignKey(AppointmentType, on_delete=models.PROTECT, related_name="+")
+    # The service the appointment is for, and the care episode for continuous ones.
+    module = models.ForeignKey(
+        "core.ServiceModule",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+        verbose_name="บริการ",
+    )
+    episode = models.ForeignKey(
+        "visits.ServiceEpisode",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="appointments",
+    )
     due_date = models.DateField("วันนัด")
     status = models.CharField(
         "สถานะ", max_length=20, choices=Status.choices, default=Status.SCHEDULED
     )
     created_automatically = models.BooleanField("ระบบสร้างให้", default=False)
+    note = models.TextField("หมายเหตุ", blank=True)
+    closed_on = models.DateField("วันที่ปิดนัด", null=True, blank=True)
+    close_reason = models.TextField("เหตุผล", blank=True)
+    rescheduled_to = models.OneToOneField(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="rescheduled_from",
+    )
 
     class Meta:
         db_table = "appointment"
+        indexes = [models.Index(fields=["site", "status", "due_date"])]
+
+
+class AppointmentContact(SiteScopedModel):
+    """One follow-up attempt for an appointment, such as a reminder call."""
+
+    appointment = models.ForeignKey(
+        Appointment, on_delete=models.PROTECT, related_name="contacts"
+    )
+    contacted_on = models.DateField("วันที่ติดต่อ")
+    # A ChoiceOption code (group contact_channel).
+    channel = models.CharField("ช่องทาง", max_length=50)
+    reached = models.BooleanField("ติดต่อได้")
+    note = models.TextField("หมายเหตุ (ห้ามใส่ชื่อหรือเลขบัตร)", blank=True)
+
+    class Meta:
+        db_table = "appointment_contact"
+        ordering = ["contacted_on", "pk"]
 
 
 class Treatment(SiteScopedModel):

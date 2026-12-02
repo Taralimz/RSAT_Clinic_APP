@@ -30,7 +30,8 @@ from core.modules import (
 )
 from core.permissions import FULL, Perm, site_levels
 from followup import linkage
-from followup.models import Appointment, ReferralFacility
+from followup.appointments import appointments_for_actor
+from followup.models import Appointment, AppointmentType, ReferralFacility
 from visits.models import ServiceEpisode, ServiceRecord, Visit
 
 TIMELINE_LIMIT = 50
@@ -63,6 +64,8 @@ class Profile:
     can_refer: bool = False
     refer_facilities: list = field(default_factory=list)
     refer_modules: list = field(default_factory=list)
+    appointment_types: list = field(default_factory=list)
+    appointment_modules: list = field(default_factory=list)
 
 
 def _start_of(day):
@@ -182,11 +185,14 @@ def _appointments(profile, client, site):
     if site_levels(Perm.APPOINTMENT_MANAGE).get(site.pk) is None:
         return
     appointments = list(
-        Appointment.objects.filter(client=client, site=site)
-        .select_related("appointment_type")
-        .order_by("-due_date")
+        appointments_for_actor()
+        .filter(client=client, site=site)
+        .select_related("appointment_type", "module")
+        .order_by("-due_date", "-pk")
     )
     profile.appointments = appointments
+    profile.appointment_types = list(AppointmentType.objects.filter(is_active=True))
+    profile.appointment_modules = list(available_modules(site.pk).order_by("sort_order", "pk"))
     today = timezone.localdate()
     for appointment in appointments:
         profile.timeline.append(
@@ -196,11 +202,14 @@ def _appointments(profile, client, site):
                 detail=appointment.get_status_display(),
             )
         )
-        if appointment.status == Appointment.Status.MISSED or (
+        if (appointment.status == Appointment.Status.MISSED and not appointment.rescheduled_to_id) or (
             appointment.status == Appointment.Status.SCHEDULED and appointment.due_date < today
         ):
             profile.alerts.append(
-                Alert(f"ขาดนัด {appointment.appointment_type.name} วันที่ {appointment.due_date:%d/%m/%Y}")
+                Alert(
+                    f"ขาดนัด {appointment.appointment_type.name} วันที่ {appointment.due_date:%d/%m/%Y}",
+                    reverse("appointment_detail", args=[appointment.pk]),
+                )
             )
 
 

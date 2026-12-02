@@ -193,3 +193,41 @@ def test_r4b_links_old_referrals_to_their_visit_service_record():
         assert referrals.get(pk=without.pk).source_service_record_id is None
     finally:
         migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
+
+
+@pytest.mark.django_db
+def test_r4c_gives_old_appointments_their_visit_service():
+    try:
+        targets = [
+            ("followup", "0009_appointmentcontact_appointment_close_reason_and_more"),
+            ("visits", "0010_move_testing_steps_to_service_records"),
+        ]
+        apps = migrate(targets)
+        site = apps.get_model("core", "Site").objects.create(code="MB", name="สมมติ", status="active")
+        client = apps.get_model("clients", "Client").objects.create(site=site, uic="FICTIONR4C")
+        session = apps.get_model("visits", "ServiceSession").objects.create(site=site, kind="fixed")
+        visit = apps.get_model("visits", "Visit").objects.create(
+            site=site, client=client, session=session, status="done", source="walk_in"
+        )
+        module = apps.get_model("core", "ServiceModule").objects.get(code="testing")
+        apps.get_model("visits", "ServiceRecord").objects.create(
+            site=site, encounter=visit, client=client, module=module, status="completed"
+        )
+        kind = apps.get_model("followup", "AppointmentType").objects.get(code="retest_3m")
+        appointment_model = apps.get_model("followup", "Appointment")
+        from_visit = appointment_model.objects.create(
+            site=site, client=client, visit=visit, appointment_type=kind, due_date="2026-01-01"
+        )
+        manual = appointment_model.objects.create(
+            site=site, client=client, appointment_type=kind, due_date="2026-01-01"
+        )
+
+        apps = migrate([("followup", "0010_seed_channels_and_backfill_appointment_module"), targets[1]])
+        rows = apps.get_model("followup", "Appointment").objects
+        assert rows.get(pk=from_visit.pk).module_id == module.pk
+        assert rows.get(pk=manual.pk).module_id is None
+        assert apps.get_model("core", "ChoiceOption").objects.filter(
+            group="contact_channel", code="phone"
+        ).exists()
+    finally:
+        migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())

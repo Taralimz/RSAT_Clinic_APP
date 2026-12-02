@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}นัดหมาย{% endblock %}
+{% block content %}
+<h1>นัดหมาย {{ work.day|date:"j M Y" }}</h1>
+<form method="get"><label for="id_day">วันที่</label><input id="id_day" type="date" name="day" value="{{ work.day|date:'Y-m-d' }}"><button type="submit">ดู</button></form>
+<h2>นัดวันนี้ ({{ work.due|length }})</h2>
+{% include "followup/_appointment_rows.html" with rows=work.due %}
+<h2>เลยวันนัด ยังไม่ได้บันทึก ({{ work.overdue|length }})</h2>
+{% include "followup/_appointment_rows.html" with rows=work.overdue %}
+<h2>ขาดนัด รอติดตาม ({{ work.missed|length }})</h2>
+{% include "followup/_appointment_rows.html" with rows=work.missed %}
+{% endblock %}

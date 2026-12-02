@@ -108,10 +108,27 @@
 <h2>นัดหมาย</h2>
 <table>
   {% for appointment in profile.appointments %}
-  <tr><td>{{ appointment.due_date|date:"d/m/Y" }}</td><td>{{ appointment.appointment_type.name }}</td>
+  <tr><td><a href="{% url 'appointment_detail' appointment.pk %}">{{ appointment.due_date|date:"d/m/Y" }}</a></td>
+    <td>{{ appointment.appointment_type.name }}</td>
+    <td>{{ appointment.module.name|default:"-" }}</td>
     <td>{{ appointment.get_status_display }}</td></tr>
   {% empty %}<tr><td>ไม่มีนัด</td></tr>{% endfor %}
 </table>
+<form method="post" action="{% url 'client_appointment' client.pk %}">
+  {% csrf_token %}
+  <p><label for="id_appointment_type">ประเภทนัด</label>
+    <select id="id_appointment_type" name="appointment_type">
+      {% for kind in profile.appointment_types %}<option value="{{ kind.pk }}">{{ kind.name }}</option>{% endfor %}
+    </select>
+    <label for="id_appointment_module">บริการ</label>
+    <select id="id_appointment_module" name="module"><option value="">ไม่ระบุ</option>
+      {% for module in profile.appointment_modules %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
+    </select>
+    <label for="id_due_date">วันนัด</label><input id="id_due_date" type="date" name="due_date"></p>
+  <p><label for="id_appointment_note">หมายเหตุ (ห้ามใส่ชื่อหรือเลขบัตร)</label>
+    <input id="id_appointment_note" name="note" maxlength="1000"></p>
+  <button type="submit">บันทึกนัด</button>
+</form>
 {% endif %}
 
 {% if profile.referrals is not None %}

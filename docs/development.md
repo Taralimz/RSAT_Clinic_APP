@@ -56,6 +56,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `modules/` | Service Module แต่ละตัว ห้าม import กันเอง (ดู docs/architecture.md) |
 | `client360/` | หน้าโปรไฟล์ Client 360 (`build_profile`) และ Add Service ไม่มีตารางของตัวเอง เรียก Module ผ่าน hook `panel`/`timeline` ใน registry เท่านั้น |
 | `modules/testing/` | Module ตรวจ HIV/STI: ขั้นและเงื่อนไขเลื่อนขั้น (`flow.py`), Pre-test (`pretest.py`), การแจ้งผล (`models.py` ตาราง `result_notification`, `notification.py`) และ hook ปิด Encounter, หน้า Pre/Post-test และส่วนในหน้า Client 360 (`profile.py`) |
+| `followup/appointments.py` | M7 นัดหมาย (R4c): สร้าง, มาตามนัด/ขาดนัด/ยกเลิก/เลื่อน, บันทึกการติดตาม (`appointment_contact`), รายการงานประจำวัน และปิดนัดเองเมื่อมารับบริการ |
 | `followup/linkage.py` | M6 และ R4b ส่งต่อภายนอกและภายใน (`create_referral`, ปิดเองเมื่อ Module ปลายทางเริ่มบริการ): สถานะ (`referral_event`), ปลายทาง (`referral_facility`), จำนวนวันถึงเริ่มยา, เกณฑ์เตือน และสิทธิ์ตามการมอบหมาย |
 | `core/settings_views.py` | หน้าจัดการตัวเลือกและแคตตาล็อกการตรวจ |
 | `templates/` | หน้าจอ Django |

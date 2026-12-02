@@ -1,4 +1,6 @@
-"""Client 360 pages: the profile and Add Service (D76-D78)."""
+"""Client 360 pages: the profile, Add Service, referrals and appointments (D76-D83)."""
+from datetime import date
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -10,7 +12,7 @@ from clients.services import can_reveal_pii
 from core.current_site import site_required
 from core.modules import available_modules
 from core.permissions import FULL, Perm, site_levels
-from followup import linkage
+from followup import appointments, linkage
 from visits.encounter import add_service
 from visits.models import Visit
 from visits.services import VisitError, open_sessions
@@ -85,3 +87,36 @@ def client_refer(request, client_id):
         messages.error(request, str(problem))
         return redirect("client_detail", client_id=client_id)
     return redirect("referral_detail", referral_id=referral.pk)
+
+
+@site_required
+@require_POST
+def client_appointment(request, client_id):
+    """Make an appointment from the profile (D83)."""
+    due = request.POST.get("due_date", "")
+    type_id = request.POST.get("appointment_type", "")
+    if not type_id.isdigit():
+        raise Http404
+    try:
+        appointments.create_appointment(
+            client_id,
+            request.site,
+            type_id=int(type_id),
+            due_date=_parse_date(due),
+            module_code=request.POST.get("module", ""),
+            note=request.POST.get("note", "")[:1000],
+        )
+    except PermissionDenied:
+        raise Http404 from None
+    except linkage.FollowUpError as problem:
+        messages.error(request, str(problem))
+    else:
+        messages.info(request, "บันทึกนัดแล้ว")
+    return redirect("client_detail", client_id=client_id)
+
+
+def _parse_date(value):
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        return None

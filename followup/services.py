@@ -70,6 +70,7 @@ def create_follow_ups(diagnosis):
                 client_id=visit.client_id,
                 visit=visit,
                 appointment_type=rule.appointment_type,
+                module_id=diagnosis.order.service_record.module_id,
                 due_date=due,
                 created_automatically=True,
             )

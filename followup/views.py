@@ -10,8 +10,8 @@ from clients.services import ClientDataError, nickname_visible_ids, set_insuranc
 from core.current_site import site_required
 from core.models import ChoiceOption, User
 from core.permissions import FULL, Perm, site_levels
-from followup import linkage
-from followup.models import Referral, ReferralFacility
+from followup import appointments, linkage
+from followup.models import Appointment, Referral, ReferralFacility
 
 
 # M6 referral and linkage
@@ -179,3 +179,81 @@ def facility_list(request):
         return redirect("facility_list")
     context = {"site": request.site, "facilities": ReferralFacility.objects.filter(site=request.site)}
     return render(request, "followup/facilities.html", context)
+
+
+# Appointments (R4c, D83)
+
+
+@site_required
+def appointment_list(request):
+    """Daily task list: due today, past due, and missed awaiting follow-up."""
+    try:
+        day = _parse_date(request.GET.get("day", ""))
+    except linkage.FollowUpError:
+        day = None
+    work = appointments.daily_list(request.site, day)
+    client_ids = [a.client_id for a in work.due + work.overdue + work.missed]
+    context = {"work": work, "named": nickname_visible_ids(client_ids)}
+    return render(request, "followup/appointment_list.html", context)
+
+
+def _handle_appointment_post(request, appointment):
+    """Returns the appointment to show next (the new one after rescheduling)."""
+    action = request.POST.get("action")
+    reason = request.POST.get("reason", "")[:1000]
+    if action == "attended":
+        appointments.mark_attended(appointment.pk)
+    elif action == "missed":
+        appointments.mark_missed(appointment.pk, reason)
+    elif action == "cancel":
+        appointments.cancel(appointment.pk, reason)
+    elif action == "reschedule":
+        return appointments.reschedule(
+            appointment.pk, _parse_date(request.POST.get("new_date", "")), reason
+        )
+    elif action == "contact":
+        appointments.record_contact(
+            appointment.pk,
+            channel=request.POST.get("channel", ""),
+            reached=request.POST.get("reached") == "yes",
+            note=request.POST.get("note", "")[:1000],
+            contacted_on=_parse_date(request.POST.get("contacted_on", "")),
+        )
+    else:
+        raise Http404
+    return appointment
+
+
+@site_required
+@require_http_methods(["GET", "POST"])
+def appointment_detail(request, appointment_id):
+    if site_levels(Perm.APPOINTMENT_MANAGE).get(request.site.pk) is None:
+        raise PermissionDenied("Missing permission: appointment.manage")
+    appointment = (
+        appointments.appointments_for_actor()
+        .filter(pk=appointment_id, site=request.site)
+        .select_related("client", "appointment_type", "module", "rescheduled_to")
+        .first()
+    )
+    if appointment is None:
+        raise Http404
+    if request.method == "POST":
+        shown = appointment
+        try:
+            shown = _handle_appointment_post(request, appointment)
+        except linkage.FollowUpError as problem:
+            messages.error(request, str(problem))
+        return redirect("appointment_detail", appointment_id=shown.pk)
+    channels = ChoiceOption.objects.filter(group=ChoiceOption.Group.CONTACT_CHANNEL)
+    named = nickname_visible_ids([appointment.client_id])
+    context = {
+        "appointment": appointment,
+        "nickname": appointment.client.nickname if named else "",
+        "contacts": appointment.contacts.select_related("created_by"),
+        "channel_labels": dict(channels.values_list("code", "label")),
+        "channels": channels.filter(is_active=True),
+        "open": appointment.status == Appointment.Status.SCHEDULED,
+        "followable": appointment.status in appointments.FOLLOWED_UP
+        and not appointment.rescheduled_to_id,
+    }
+    return render(request, "followup/appointment_detail.html", context)
