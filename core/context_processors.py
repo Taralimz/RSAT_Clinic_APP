@@ -19,6 +19,7 @@ def nav(request):
             "appointments": bool(site_levels(Perm.APPOINTMENT_MANAGE)),
             "reports": FULL in site_levels(Perm.REPORT_VIEW).values(),
             "dashboard": FULL in site_levels(Perm.DASHBOARD_VIEW).values(),
+            "audit": FULL in site_levels(Perm.AUDIT_VIEW).values(),
             "facilities": FULL in site_levels(Perm.SITE_SETTINGS).values(),
             "staff": bool(site_levels(Perm.USER_MANAGE)),
             "sites": has_permission_at_any_site(Perm.SYSTEM_MANAGE),

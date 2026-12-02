@@ -5,7 +5,7 @@ from django.views.generic import RedirectView
 
 from client360 import views as client360_views
 from clients import views as client_views
-from core import admin_views, settings_views
+from core import admin_views, audit_views, settings_views
 from core.auth_views import (
     RsatLoginView,
     RsatPasswordChangeView,
@@ -49,6 +49,7 @@ urlpatterns = [
     ),
     path("appointments/", followup_views.appointment_list, name="appointment_list"),
     path("reports/", report_views.report, name="report"),
+    path("audit/", audit_views.audit_log, name="audit_log"),
     path("reports/export.csv", report_views.report_csv, name="report_csv"),
     path("reports/cases/", report_views.case_list, name="report_cases"),
     path("reports/today/", report_views.today, name="report_today"),
