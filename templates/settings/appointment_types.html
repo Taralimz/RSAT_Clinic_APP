@@ -1,40 +1,48 @@
 {% extends "base.html" %}
 {% block title %}ประเภทนัด{% endblock %}
 {% block content %}
-<h1>ประเภทนัด</h1>
-<table>
-  <tr><th>รหัส</th><th>ชื่อ / จำนวนวัน / ใช้งาน</th></tr>
-  {% for item in appointment_types %}
-  <tr>
-    <td><code>{{ item.code }}</code></td>
-    <td>
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="appointment_type" value="{{ item.pk }}">
-        <input name="name" value="{{ item.name }}" aria-label="ชื่อ" maxlength="200">
-        <input name="default_days" value="{{ item.default_days }}" aria-label="จำนวนวัน" inputmode="numeric">
-        <label><input type="checkbox" name="is_active"{% if item.is_active %} checked{% endif %}> ใช้งานอยู่</label>
-        <button type="submit">บันทึก</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-<h2>เพิ่มประเภทนัด</h2>
-<form method="post">
-  {% csrf_token %}
-  <p><label for="id_code">รหัส</label><input id="id_code" name="code" maxlength="50"></p>
-  <p><label for="id_name">ชื่อ</label><input id="id_name" name="name" maxlength="200"></p>
-  <p><label for="id_days">นัดหลังวันแจ้งผล (วัน)</label><input id="id_days" name="default_days" inputmode="numeric"></p>
-  <input type="hidden" name="is_active" value="on">
-  <button type="submit">เพิ่ม</button>
-</form>
-<h2>เกณฑ์เตือน Linkage</h2>
-<p>ใช้ร่วมกันทุกสาขา เพื่อให้วัดผลแบบเดียวกัน</p>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="alert_days">
-  <p><label for="id_alert_days">เตือนเมื่อแจ้งผลแล้วยังไม่เริ่มยาเกิน (วัน)</label><input id="id_alert_days" name="alert_days" value="{{ alert_days }}" inputmode="numeric"></p>
-  <button type="submit">บันทึก</button>
-</form>
+<div class="page-head"><div><h1>ประเภทนัด</h1><p class="sub">ค่าตั้งกลางทุกสาขา ใช้กับนัดที่ระบบสร้างและนัดที่เจ้าหน้าที่สร้าง</p></div></div>
+<div class="card table-wrap">
+  <table>
+    <tr><th>รหัส</th><th>ชื่อ / จำนวนวัน / ใช้งาน</th></tr>
+    {% for item in appointment_types %}
+    <tr>
+      <td><code>{{ item.code }}</code></td>
+      <td>
+        <form method="post" class="inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="appointment_type" value="{{ item.pk }}">
+          <input name="name" value="{{ item.name }}" aria-label="ชื่อ" maxlength="200">
+          <input name="default_days" value="{{ item.default_days }}" aria-label="จำนวนวัน" inputmode="numeric" class="w-sm">
+          <label><input type="checkbox" name="is_active"{% if item.is_active %} checked{% endif %}> ใช้งานอยู่</label>
+          <button type="submit" class="btn-secondary btn-sm">บันทึก</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="grid grid-2">
+  <section class="card">
+    <h2>เพิ่มประเภทนัด</h2>
+    <form method="post">
+      {% csrf_token %}
+      <p><label for="id_code">รหัส</label><input id="id_code" name="code" maxlength="50"></p>
+      <p><label for="id_name">ชื่อ</label><input id="id_name" name="name" maxlength="200"></p>
+      <p><label for="id_days">นัดหลังวันแจ้งผล (วัน)</label><input id="id_days" name="default_days" inputmode="numeric"></p>
+      <input type="hidden" name="is_active" value="on">
+      <button type="submit">เพิ่ม</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>เกณฑ์เตือน Linkage</h2>
+    <p class="muted">ใช้ร่วมกันทุกสาขา เพื่อให้วัดผลแบบเดียวกัน</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="alert_days">
+      <p><label for="id_alert_days">เตือนเมื่อแจ้งผลแล้วยังไม่เริ่มรักษาเกิน (วัน)</label><input id="id_alert_days" name="alert_days" value="{{ alert_days }}" inputmode="numeric"></p>
+      <button type="submit">บันทึก</button>
+    </form>
+  </section>
+</div>
 {% endblock %}

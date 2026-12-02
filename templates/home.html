@@ -1,9 +1,30 @@
 {% extends "base.html" %}
+{% block title %}หน้าหลัก{% endblock %}
 {% block content %}
-<h1>RSAT Clinic</h1>
-<p>เข้าสู่ระบบแล้ว: {{ user.get_username }}</p>
-<form method="post" action="{% url 'logout' %}">
-  {% csrf_token %}
-  <button type="submit">ออกจากระบบ</button>
-</form>
+<div class="page-head">
+  <div>
+    <h1>สวัสดี {{ user.get_full_name|default:user.get_username }}</h1>
+    <p class="sub">{% if current_site %}กำลังทำงานที่สาขา {{ current_site.name }}{% else %}ยังไม่ได้เลือกสาขา{% endif %}</p>
+  </div>
+</div>
+
+{% if nav and current_site %}
+<h2>งานที่เริ่มได้</h2>
+<div class="tiles">
+  {% if nav.register %}<a class="tile" href="{% url 'client_new' %}"><strong>ลงทะเบียน</strong><span>ผู้รับบริการรายใหม่ พร้อมตรวจเคสซ้ำ</span></a>{% endif %}
+  {% if nav.clients %}<a class="tile" href="{% url 'client_list' %}"><strong>ผู้รับบริการ</strong><span>ค้นหาด้วย UIC หรือ HN แล้วเปิดโปรไฟล์</span></a>{% endif %}
+  {% if nav.queue %}<a class="tile" href="{% url 'queue_board' %}"><strong>กระดานคิว</strong><span>ดูเคสที่รออยู่ในแต่ละขั้น</span></a>
+  <a class="tile" href="{% url 'session_list' %}"><strong>รอบบริการ</strong><span>เปิดหรือปิดรอบประจำที่และ Mobile</span></a>{% endif %}
+  {% for code, name in nav.modules %}<a class="tile" href="{% url 'module_work' code %}"><strong>{{ name }}</strong><span>รายการงานของบริการนี้</span></a>{% endfor %}
+  {% if nav.lab %}<a class="tile" href="{% url 'lab_worklist' %}"><strong>งาน Lab</strong><span>เก็บตัวอย่าง รายงานและยืนยันผล</span></a>{% endif %}
+  {% if nav.appointments %}<a class="tile" href="{% url 'appointment_list' %}"><strong>นัดหมาย</strong><span>นัดวันนี้ เลยนัด และขาดนัด</span></a>{% endif %}
+  {% if nav.referrals %}<a class="tile" href="{% url 'referral_list' %}"><strong>ส่งต่อ</strong><span>ติดตามจนเริ่มรักษา</span></a>{% endif %}
+  {% if nav.dashboard %}<a class="tile" href="{% url 'report_today' %}"><strong>ภาพรวมวันนี้</strong><span>งานค้างของสาขา</span></a>{% endif %}
+  {% if nav.reports %}<a class="tile" href="{% url 'report' %}"><strong>รายงาน</strong><span>HTS_TST, Linkage และส่งออก</span></a>{% endif %}
+  {% if nav.audit %}<a class="tile" href="{% url 'audit_log' %}"><strong>Audit log</strong><span>ตรวจการเข้าถึงข้อมูล</span></a>{% endif %}
+  {% if nav.staff %}<a class="tile" href="{% url 'staff_list' %}"><strong>เจ้าหน้าที่</strong><span>บัญชีและบทบาท</span></a>{% endif %}
+</div>
+{% elif many_sites %}
+<p><a class="btn" href="{% url 'site_select' %}">เลือกสาขาที่ทำงานวันนี้</a></p>
+{% endif %}
 {% endblock %}

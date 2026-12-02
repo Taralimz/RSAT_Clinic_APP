@@ -1,35 +1,41 @@
 {% extends "base.html" %}
 {% block title %}แคตตาล็อกการตรวจ{% endblock %}
 {% block content %}
-<h1>แคตตาล็อกการตรวจ</h1>
-<p>Window period ต้องให้นักเทคนิคการแพทย์ยืนยัน ค่าที่แก้มีผลกับ Pre-test ที่บันทึกหลังจากนี้เท่านั้น</p>
-<table>
-  <tr><th>รหัส</th><th>ชื่อ / Window period / ใช้งาน</th></tr>
-  {% for test in test_types %}
-  <tr>
-    <td><a href="{% url 'test_type_detail' test.pk %}"><code>{{ test.code }}</code></a></td>
-    <td>
-      <form method="post">
-        {% csrf_token %}
-        <input type="hidden" name="test_type" value="{{ test.pk }}">
-        <input name="name" value="{{ test.name }}" aria-label="ชื่อการตรวจ" maxlength="200">
-        <input name="window_days" value="{{ test.window_days }}" aria-label="Window period (วัน)" inputmode="numeric">
-        <label><input type="checkbox" name="is_active"{% if test.is_active %} checked{% endif %}> ใช้งานอยู่</label>
-        <button type="submit">บันทึก</button>
-      </form>
-    </td>
-  </tr>
-  {% empty %}
-  <tr><td colspan="2">ยังไม่มีรายการตรวจ</td></tr>
-  {% endfor %}
-</table>
-<h2>เพิ่มรายการตรวจ</h2>
-<form method="post">
-  {% csrf_token %}
-  <p><label for="id_code">รหัส</label><input id="id_code" name="code" maxlength="50"></p>
-  <p><label for="id_name">ชื่อการตรวจ</label><input id="id_name" name="name" maxlength="200"></p>
-  <p><label for="id_window_days">Window period (วัน)</label><input id="id_window_days" name="window_days" value="14" inputmode="numeric"></p>
-  <input type="hidden" name="is_active" value="on">
-  <button type="submit">เพิ่ม</button>
-</form>
+<div class="page-head"><div><h1>แคตตาล็อกการตรวจ</h1>
+  <p class="sub">Window period ต้องให้นักเทคนิคการแพทย์ยืนยัน ค่าที่แก้มีผลกับ Pre-test ที่บันทึกหลังจากนี้เท่านั้น กดรหัสเพื่อตั้งค่าการทดสอบย่อย กฎแปลผล งานต่อ และการนับในรายงาน</p></div></div>
+<div class="card table-wrap">
+  <table>
+    <tr><th>รหัส</th><th>ชื่อ / Window period / ใช้งาน</th></tr>
+    {% for test in test_types %}
+    <tr>
+      <td><a href="{% url 'test_type_detail' test.pk %}"><code>{{ test.code }}</code></a></td>
+      <td>
+        <form method="post" class="inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="test_type" value="{{ test.pk }}">
+          <input name="name" value="{{ test.name }}" aria-label="ชื่อการตรวจ" maxlength="200">
+          <input name="window_days" value="{{ test.window_days }}" aria-label="Window period (วัน)" inputmode="numeric" class="w-sm">
+          <label><input type="checkbox" name="is_active"{% if test.is_active %} checked{% endif %}> ใช้งานอยู่</label>
+          <button type="submit" class="btn-secondary btn-sm">บันทึก</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" class="empty">ยังไม่มีรายการตรวจ</td></tr>
+    {% endfor %}
+  </table>
+</div>
+<section class="card">
+  <h2>เพิ่มรายการตรวจ</h2>
+  <form method="post">
+    {% csrf_token %}
+    <div class="form-row">
+      <p><label for="id_code">รหัส</label><input id="id_code" name="code" maxlength="50"></p>
+      <p><label for="id_name">ชื่อการตรวจ</label><input id="id_name" name="name" maxlength="200"></p>
+      <p><label for="id_window_days">Window period (วัน)</label><input id="id_window_days" name="window_days" value="14" inputmode="numeric"></p>
+    </div>
+    <input type="hidden" name="is_active" value="on">
+    <button type="submit">เพิ่ม</button>
+  </form>
+</section>
 {% endblock %}

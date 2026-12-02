@@ -1,14 +1,17 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}รายเคสในรายงาน{% endblock %}
 {% block content %}
-<p><a href="{% url 'report' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">กลับไปรายงาน</a></p>
-<h1>รายเคสที่นับเข้าตัวชี้วัด</h1>
-<p>{{ start|date:"j M Y" }} ถึง {{ end|date:"j M Y" }} · แสดงด้วยรหัสอ้างอิงแทน UIC · การเปิดหน้านี้ถูกบันทึก</p>
+<a class="back" href="{% url 'report' %}?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}">กลับไปรายงาน</a>
+<div class="page-head"><div><h1>รายเคสที่นับเข้าตัวชี้วัด</h1>
+  <p class="sub">{{ start|thdate:"long" }} ถึง {{ end|thdate:"long" }} · แสดงด้วยรหัสอ้างอิงแทน UIC · การเปิดหน้านี้ถูกบันทึก</p></div></div>
+<div class="card table-wrap">
 <table>
-  <tr><th>รหัสอ้างอิง</th><th>สาขา</th><th>วันทราบผล</th><th>การตรวจ</th><th>ผลสรุป</th></tr>
-  {% for case in cases %}
-  <tr><td>{{ case.person_ref }}</td><td>{{ case.site_code }}</td><td>{{ case.notified_on|date:"d/m/Y" }}</td>
-    <td>{{ case.test_code }}</td><td>{{ case.result }}</td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
+<tr><th>รหัสอ้างอิง</th><th>สาขา</th><th>วันทราบผล</th><th>การตรวจ</th><th>ผลสรุป</th></tr>
+{% for case in cases %}
+<tr><td>{{ case.person_ref }}</td><td>{{ case.site_code }}</td><td>{{ case.notified_on|thdate }}</td>
+  <td>{{ case.test_code }}</td><td>{{ case.result }}</td></tr>
+{% empty %}<tr><td colspan="5" class="empty">ไม่มี</td></tr>{% endfor %}
 </table>
+</div>
 {% endblock %}

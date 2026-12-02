@@ -1,42 +1,59 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Audit log{% endblock %}
 {% block content %}
-<h1>Audit log</h1>
-<p>แสดงเฉพาะรายการของสาขาที่คุณมีสิทธิ์ และการเปิดหน้านี้ถูกบันทึก</p>
-<form method="get">
-  <p><label for="id_start">ตั้งแต่</label><input id="id_start" type="date" name="start" value="{{ start|date:'Y-m-d' }}">
-    <label for="id_end">ถึง</label><input id="id_end" type="date" name="end" value="{{ end|date:'Y-m-d' }}">
-    <label for="id_username">ผู้ใช้</label><input id="id_username" name="username" value="{{ filters.username }}" maxlength="100">
-    <label for="id_action">การกระทำ</label>
-    <select id="id_action" name="action"><option value="">ทั้งหมด</option>
-      {% for action in actions %}<option value="{{ action }}"{% if action == filters.action %} selected{% endif %}>{{ action }}</option>{% endfor %}
-    </select></p>
-  <p><label for="id_model">ชนิดข้อมูล เช่น clients.ClientPII</label><input id="id_model" name="model_label" value="{{ filters.model_label }}" maxlength="100">
-    <label for="id_object">รหัสระเบียน</label><input id="id_object" name="object_pk" value="{{ filters.object_pk }}" maxlength="64">
-    <button type="submit">ค้นหา</button></p>
+<div class="page-head"><div><h1>Audit log</h1>
+  <p class="sub">แสดงเฉพาะรายการของสาขาที่คุณมีสิทธิ์ และการเปิดหน้านี้ถูกบันทึก</p></div></div>
+<form method="get" class="card">
+  <div class="form-row">
+    <p><label for="id_start">ตั้งแต่</label><input id="id_start" type="date" name="start" value="{{ start|date:'Y-m-d' }}"></p>
+    <p><label for="id_end">ถึง</label><input id="id_end" type="date" name="end" value="{{ end|date:'Y-m-d' }}"></p>
+    <p><label for="id_username">ผู้ใช้</label><input id="id_username" name="username" value="{{ filters.username }}" maxlength="100"></p>
+    <p><label for="id_action">การกระทำ</label>
+      <select id="id_action" name="action"><option value="">ทั้งหมด</option>
+        {% for action in actions %}<option value="{{ action }}"{% if action == filters.action %} selected{% endif %}>{{ action }}</option>{% endfor %}
+      </select></p>
+  </div>
+  <div class="form-row">
+    <p><label for="id_model">ชนิดข้อมูล</label><input id="id_model" name="model_label" value="{{ filters.model_label }}" maxlength="100" placeholder="เช่น clients.ClientPII"></p>
+    <p><label for="id_object">รหัสระเบียน</label><input id="id_object" name="object_pk" value="{{ filters.object_pk }}" maxlength="64"></p>
+    <button type="submit">ค้นหา</button>
+  </div>
 </form>
 
-<h2>ผู้เปิดดูข้อมูลระบุตัวตนมากที่สุดในช่วงนี้</h2>
-<table>
-  <tr><th>ผู้ใช้</th><th>จำนวนครั้ง</th></tr>
-  {% for row in pii_viewers %}<tr><td><a href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&username={{ row.user__username|urlencode }}&action=view_pii">{{ row.user__username|default:"-" }}</a></td><td>{{ row.count }}</td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
-</table>
-
-<h2>รายการ ({{ page.paginator.count }})</h2>
-<table>
-  <tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>ข้อมูล</th><th>สาขา</th><th>รายละเอียด</th><th>IP</th></tr>
-  {% for entry in page %}
-  <tr><td>{{ entry.created_at|date:"d/m/Y H:i:s" }}</td>
-    <td>{{ entry.user.username|default:"-" }}</td>
-    <td>{{ entry.action }}</td>
-    <td>{{ entry.model_label }} #{{ entry.object_pk }}</td>
-    <td>{{ entry.site.code|default:"-" }}</td>
-    <td>{% if entry.changes %}<code>{{ entry.changes }}</code>{% endif %} {{ entry.detail }}</td>
-    <td>{{ entry.ip_address|default:"-" }}</td></tr>
-  {% empty %}<tr><td>ไม่พบรายการ</td></tr>{% endfor %}
-</table>
-<p>{% if page.has_previous %}<a href="?{{ request.GET.urlencode }}&page={{ page.previous_page_number }}">ก่อนหน้า</a>{% endif %}
-  หน้า {{ page.number }} / {{ page.paginator.num_pages }}
-  {% if page.has_next %}<a href="?{{ request.GET.urlencode }}&page={{ page.next_page_number }}">ถัดไป</a>{% endif %}</p>
+<div class="layout-side">
+  <section class="card table-wrap">
+    <h2>รายการ ({{ page.paginator.count }})</h2>
+    <table>
+      <tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>ข้อมูล</th><th>สาขา</th><th>รายละเอียด</th><th>IP</th></tr>
+      {% for entry in page %}
+      <tr><td class="nowrap">{{ entry.created_at|thdate:"datetime_s" }}</td>
+        <td>{{ entry.user.username|default:"-" }}</td>
+        <td><code>{{ entry.action }}</code></td>
+        <td>{{ entry.model_label }} #{{ entry.object_pk }}</td>
+        <td>{{ entry.site.code|default:"-" }}</td>
+        <td class="small">{% if entry.changes %}<code>{{ entry.changes }}</code>{% endif %} {{ entry.detail }}</td>
+        <td class="small">{{ entry.ip_address|default:"-" }}</td></tr>
+      {% empty %}<tr><td colspan="7" class="empty">ไม่พบรายการ</td></tr>{% endfor %}
+    </table>
+    {% if page.has_other_pages %}
+    <nav class="pager" aria-label="หน้า">
+      {% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?{{ request.GET.urlencode }}&page={{ page.previous_page_number }}">ก่อนหน้า</a>{% endif %}
+      <span class="muted">หน้า {{ page.number }} / {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?{{ request.GET.urlencode }}&page={{ page.next_page_number }}">ถัดไป</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <h2>เปิดดู PII มากที่สุด</h2>
+      <p class="muted small">ใช้ตรวจการเปิดดูผิดปกติในช่วงที่เลือก</p>
+      <table>
+        <tr><th>ผู้ใช้</th><th class="num">ครั้ง</th></tr>
+        {% for row in pii_viewers %}<tr><td><a href="?start={{ start|date:'Y-m-d' }}&end={{ end|date:'Y-m-d' }}&username={{ row.user__username|urlencode }}&action=view_pii">{{ row.user__username|default:"-" }}</a></td><td class="num">{{ row.count }}</td></tr>
+        {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+      </table>
+    </section>
+  </aside>
+</div>
 {% endblock %}

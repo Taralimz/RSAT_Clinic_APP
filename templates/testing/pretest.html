@@ -1,19 +1,25 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}Pre-test{% endblock %}
 {% block content %}
-<h1>Pre-test: {{ visit.client.uic }}</h1>
+<a class="back" href="{% url 'queue_board' %}">กระดานคิว</a>
+<div class="page-head">
+  <div><h1>Pre-test: {{ visit.client.uic }}</h1><p class="sub">ประเมินความเสี่ยง เลือกกลุ่ม KP และรายการตรวจ</p></div>
+  <div class="actions"><a class="btn btn-secondary" href="{% url 'client_detail' visit.client_id %}">โปรไฟล์</a></div>
+</div>
 {% if assessment.window_end_date %}
-<p{% if in_window %} class="error"{% endif %}>วันสิ้นสุด Window period: {{ assessment.window_end_date|date:"j M Y" }}
-  {% if in_window %}(ยังอยู่ใน Window period){% endif %}</p>
+<p class="alert {% if in_window %}alert-warn{% else %}alert-note{% endif %}">วันสิ้นสุด Window period: {{ assessment.window_end_date|thdate:"long" }}
+  {% if in_window %}· ยังอยู่ใน Window period ผลลบอาจยังไม่ยืนยัน ควรนัดตรวจซ้ำ{% endif %}</p>
 {% endif %}
-{% if editable %}
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">บันทึก Pre-test</button>
-</form>
-{% else %}
-<p>เคสนี้ผ่านขั้น Pre-test แล้ว จึงแก้ไขไม่ได้</p>
-{% endif %}
-<p><a href="{% url 'queue_board' %}">กลับไปกระดานคิว</a></p>
+<section class="card">
+  {% if editable %}
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">บันทึก Pre-test</button>
+  </form>
+  {% else %}
+  <p class="muted">เคสนี้ผ่านขั้น Pre-test แล้ว จึงแก้ไขไม่ได้</p>
+  {% endif %}
+</section>
 {% endblock %}

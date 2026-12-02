@@ -1,62 +1,87 @@
 {% extends "base.html" %}
-{% load lookup %}
+{% load lookup ui %}
 {% block title %}นัด {{ appointment.client.uic }}{% endblock %}
 {% block content %}
-<p><a href="{% url 'appointment_list' %}">กลับไปรายการนัด</a></p>
-<h1>นัด <a href="{% url 'client_detail' appointment.client_id %}">{{ appointment.client.uic }}</a>{% if nickname %} ({{ nickname }}){% endif %}</h1>
-<ul>
-  <li>ประเภท: {{ appointment.appointment_type.name }}</li>
-  <li>บริการ: {{ appointment.module.name|default:"ไม่ระบุ" }}</li>
-  <li>วันนัด: {{ appointment.due_date|date:"j M Y" }}</li>
-  <li>สถานะ: <strong>{{ appointment.get_status_display }}</strong>{% if appointment.closed_on %} ({{ appointment.closed_on|date:"j M Y" }}){% endif %}</li>
-  {% if appointment.close_reason %}<li>เหตุผล: {{ appointment.close_reason }}</li>{% endif %}
-  {% if appointment.rescheduled_to %}<li>นัดใหม่: <a href="{% url 'appointment_detail' appointment.rescheduled_to.pk %}">{{ appointment.rescheduled_to.due_date|date:"j M Y" }}</a></li>{% endif %}
-  {% if appointment.note %}<li>หมายเหตุ: {{ appointment.note }}</li>{% endif %}
-</ul>
+<a class="back" href="{% url 'appointment_list' %}">กลับไปรายการนัด</a>
+<div class="page-head">
+  <div><h1>นัด <a href="{% url 'client_detail' appointment.client_id %}">{{ appointment.client.uic }}</a>{% if nickname %} ({{ nickname }}){% endif %}</h1>
+    <p class="sub">{{ appointment.appointment_type.name }} · {{ appointment.due_date|thdate:"long" }}</p></div>
+  <div class="actions">{{ appointment.status|badge:appointment.get_status_display }}</div>
+</div>
 
-{% if open %}
-<h2>บันทึกผลนัด</h2>
-<form method="post">
-  {% csrf_token %}
-  <p><label for="id_reason">เหตุผล (ต้องระบุเมื่อยกเลิก ห้ามใส่ชื่อหรือเลขบัตร)</label><input id="id_reason" name="reason" maxlength="1000"></p>
-  <button type="submit" name="action" value="attended">มาตามนัด</button>
-  <button type="submit" name="action" value="missed">ขาดนัด</button>
-  <button type="submit" name="action" value="cancel">ยกเลิกนัด</button>
-</form>
-{% endif %}
+<div class="layout-side">
+  <div>
+    <section class="card">
+      <dl class="details">
+        <dt>ประเภท</dt><dd>{{ appointment.appointment_type.name }}</dd>
+        <dt>บริการ</dt><dd>{{ appointment.module.name|default:"ไม่ระบุ" }}</dd>
+        <dt>วันนัด</dt><dd>{{ appointment.due_date|thdate:"long" }}</dd>
+        <dt>สถานะ</dt><dd>{{ appointment.get_status_display }}{% if appointment.closed_on %} ({{ appointment.closed_on|thdate:"long" }}){% endif %}</dd>
+        {% if appointment.close_reason %}<dt>เหตุผล</dt><dd>{{ appointment.close_reason }}</dd>{% endif %}
+        {% if appointment.rescheduled_to %}<dt>นัดใหม่</dt><dd><a href="{% url 'appointment_detail' appointment.rescheduled_to.pk %}">{{ appointment.rescheduled_to.due_date|thdate:"long" }}</a></dd>{% endif %}
+        {% if appointment.note %}<dt>หมายเหตุ</dt><dd>{{ appointment.note }}</dd>{% endif %}
+      </dl>
+    </section>
 
-{% if followable %}
-<h2>เลื่อนนัด / นัดใหม่</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="reschedule">
-  <p><label for="id_new_date">วันนัดใหม่</label><input id="id_new_date" type="date" name="new_date">
-    <label for="id_reschedule_reason">เหตุผล</label><input id="id_reschedule_reason" name="reason" maxlength="1000"></p>
-  <button type="submit">บันทึกนัดใหม่</button>
-</form>
+    {% if open %}
+    <section class="card">
+      <h2>บันทึกผลนัด</h2>
+      <form method="post">
+        {% csrf_token %}
+        <p><label for="id_reason">เหตุผล</label><input id="id_reason" name="reason" maxlength="1000">
+          <span class="hint">ต้องระบุเมื่อยกเลิก ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+        <div class="form-actions">
+          <button type="submit" name="action" value="attended" class="btn-success">มาตามนัด</button>
+          <button type="submit" name="action" value="missed" class="btn-secondary">ขาดนัด</button>
+          <button type="submit" name="action" value="cancel" class="btn-danger" data-confirm="ยกเลิกนัดนี้?">ยกเลิกนัด</button>
+        </div>
+      </form>
+    </section>
+    {% endif %}
 
-<h2>บันทึกการติดตาม</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="contact">
-  <p><label for="id_channel">ช่องทาง</label>
-    <select id="id_channel" name="channel">{% for channel in channels %}<option value="{{ channel.code }}">{{ channel.label }}</option>{% endfor %}</select>
-    <label for="id_reached">ผล</label>
-    <select id="id_reached" name="reached"><option value="yes">ติดต่อได้</option><option value="no">ติดต่อไม่ได้</option></select>
-    <label for="id_contacted_on">วันที่ (ว่างไว้ = วันนี้)</label><input id="id_contacted_on" type="date" name="contacted_on"></p>
-  <p><label for="id_contact_note">หมายเหตุ (ห้ามใส่ชื่อหรือเลขบัตร)</label><input id="id_contact_note" name="note" maxlength="1000"></p>
-  <button type="submit">บันทึกการติดตาม</button>
-</form>
-{% endif %}
+    <section class="card table-wrap">
+      <h2>ประวัติการติดตาม</h2>
+      <table>
+        {% for contact in contacts %}
+        <tr><td class="nowrap">{{ contact.contacted_on|thdate }}</td>
+          <td>{{ channel_labels|get_item:contact.channel|default:contact.channel }}</td>
+          <td>{% if contact.reached %}<span class="badge badge-ok">ติดต่อได้</span>{% else %}<span class="badge badge-warn">ติดต่อไม่ได้</span>{% endif %}</td>
+          <td>{{ contact.note }}</td>
+          <td>{{ contact.created_by.username }}</td></tr>
+        {% empty %}<tr><td class="empty">ยังไม่มี</td></tr>{% endfor %}
+      </table>
+    </section>
+  </div>
 
-<h2>ประวัติการติดตาม</h2>
-<table>
-  {% for contact in contacts %}
-  <tr><td>{{ contact.contacted_on|date:"d/m/Y" }}</td>
-    <td>{{ channel_labels|get_item:contact.channel|default:contact.channel }}</td>
-    <td>{% if contact.reached %}ติดต่อได้{% else %}ติดต่อไม่ได้{% endif %}</td>
-    <td>{{ contact.note }}</td>
-    <td>{{ contact.created_by.username }}</td></tr>
-  {% empty %}<tr><td>ยังไม่มี</td></tr>{% endfor %}
-</table>
+  {% if followable %}
+  <aside>
+    <section class="card">
+      <h2>บันทึกการติดตาม</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="contact">
+        <p><label for="id_channel">ช่องทาง</label>
+          <select id="id_channel" name="channel">{% for channel in channels %}<option value="{{ channel.code }}">{{ channel.label }}</option>{% endfor %}</select></p>
+        <p><label for="id_reached">ผล</label>
+          <select id="id_reached" name="reached"><option value="yes">ติดต่อได้</option><option value="no">ติดต่อไม่ได้</option></select></p>
+        <p><label for="id_contacted_on">วันที่</label><input id="id_contacted_on" type="date" name="contacted_on">
+          <span class="hint">ว่างไว้ = วันนี้</span></p>
+        <p><label for="id_contact_note">หมายเหตุ</label><input id="id_contact_note" name="note" maxlength="1000">
+          <span class="hint">ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+        <button type="submit">บันทึกการติดตาม</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>เลื่อนนัด / นัดใหม่</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="reschedule">
+        <p><label for="id_new_date">วันนัดใหม่</label><input id="id_new_date" type="date" name="new_date" required></p>
+        <p><label for="id_reschedule_reason">เหตุผล</label><input id="id_reschedule_reason" name="reason" maxlength="1000"></p>
+        <button type="submit" class="btn-secondary">บันทึกนัดใหม่</button>
+      </form>
+    </section>
+  </aside>
+  {% endif %}
+</div>
 {% endblock %}

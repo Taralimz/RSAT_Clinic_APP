@@ -1,19 +1,24 @@
 {% extends "base.html" %}
 {% block title %}ผลตรวจ{% endblock %}
 {% block content %}
-<h1>ผลตรวจที่ยืนยันแล้ว: {{ visit.client.uic }}</h1>
+<a class="back" href="{% url 'queue_board' %}">กระดานคิว</a>
+<div class="page-head">
+  <div><h1>ผลตรวจที่ยืนยันแล้ว: {{ visit.client.uic }}</h1></div>
+  {% if results %}<div class="actions"><a class="btn btn-secondary" href="{% url 'result_slip' visit.pk %}">พิมพ์ใบผล</a></div>{% endif %}
+</div>
 {% for result_set, diagnosis in results %}
-<h2>{{ result_set.order.test_type.name }}</h2>
-{% if diagnosis %}
-<p>ผลสรุป: <strong>{{ diagnosis.result }}</strong>{% if diagnosis.is_correction %} <span class="error">(ผลแก้ไข ต้องแจ้งผู้รับบริการใหม่)</span>{% endif %}</p>
-{% endif %}
-<table>
-  {% for value in result_set.values.all %}
-  <tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td></tr>
-  {% endfor %}
-</table>
+<section class="card">
+  <h2>{{ result_set.order.test_type.name }}</h2>
+  {% if diagnosis %}
+  <p>ผลสรุป: <strong{% if diagnosis.result == "positive" %} class="result-positive"{% endif %}>{{ diagnosis.result }}</strong>{% if diagnosis.is_correction %} <span class="error">(ผลแก้ไข ต้องแจ้งผู้รับบริการใหม่)</span>{% endif %}</p>
+  {% endif %}
+  <table>
+    {% for value in result_set.values.all %}
+    <tr><td>{{ value.assay.name }}</td><td>{{ value.display }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
 {% empty %}
-<p>ยังไม่มีผลที่ยืนยันแล้ว</p>
+<section class="card"><p class="empty">ยังไม่มีผลที่ยืนยันแล้ว</p></section>
 {% endfor %}
-{% if results %}<p><a href="{% url 'result_slip' visit.pk %}">พิมพ์ใบผล</a></p>{% endif %}
 {% endblock %}

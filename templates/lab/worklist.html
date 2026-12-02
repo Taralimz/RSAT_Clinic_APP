@@ -2,34 +2,51 @@
 {% block title %}งาน Lab{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="60">{% endblock %}
 {% block content %}
-<h1>งาน Lab</h1>
-<h2>รอเก็บตัวอย่าง</h2>
-<table>
-  {% for visit in to_collect %}
-  <tr><td>{{ visit.client.uic }}</td><td><a href="{% url 'specimen_new' visit.pk %}">บันทึกตัวอย่าง</a></td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
-</table>
-<h2>รอรายงานผล</h2>
-<table>
-  {% for order in to_report %}
-  <tr><td>{{ order.specimen.number }}</td><td>{{ order.visit.client.uic }}</td><td>{{ order.test_type.name }}</td>
-    <td><a href="{% url 'order_report' order.pk %}">รายงานผล</a></td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
-</table>
-<h2>รอยืนยันผล</h2>
-<table>
-  {% for result_set in to_review %}
-  <tr><td>{{ result_set.order.specimen.number }}</td><td>{{ result_set.order.visit.client.uic }}</td>
-    <td>{{ result_set.order.test_type.name }}{% if result_set.version > 1 %} (ผลแก้ไข){% endif %}</td>
-    <td>รายงานโดย {{ result_set.reported_by.username }}</td>
-    <td><a href="{% url 'result_review' result_set.pk %}">ตรวจและยืนยัน</a></td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
-</table>
-<h2>ยืนยันแล้วล่าสุด</h2>
-<table>
-  {% for order in confirmed %}
-  <tr><td>{{ order.specimen.number }}</td><td>{{ order.visit.client.uic }}</td><td>{{ order.test_type.name }}</td>
-    <td><a href="{% url 'order_report' order.pk %}">แก้ผล</a></td></tr>
-  {% empty %}<tr><td>ไม่มี</td></tr>{% endfor %}
-</table>
+<div class="page-head">
+  <div><h1>งาน Lab</h1><p class="sub">แสดงเฉพาะ UIC และเลขตัวอย่าง · รีเฟรชเองทุก 1 นาที</p></div>
+</div>
+<div class="stats">
+  <div class="stat"><div class="value">{{ to_collect|length }}</div><div class="label">รอเก็บตัวอย่าง</div></div>
+  <div class="stat"><div class="value">{{ to_report|length }}</div><div class="label">รอรายงานผล</div></div>
+  <div class="stat"><div class="value">{{ to_review|length }}</div><div class="label">รอยืนยันผล</div></div>
+</div>
+<div class="grid grid-2">
+  <section class="card table-wrap">
+    <h2>รอเก็บตัวอย่าง</h2>
+    <table>
+      {% for visit in to_collect %}
+      <tr><td>{{ visit.client.uic }}</td><td class="num"><a class="btn btn-sm" href="{% url 'specimen_new' visit.pk %}">บันทึกตัวอย่าง</a></td></tr>
+      {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card table-wrap">
+    <h2>รอรายงานผล</h2>
+    <table>
+      {% for order in to_report %}
+      <tr><td>{{ order.specimen.number }}</td><td>{{ order.visit.client.uic }}</td><td>{{ order.test_type.name }}</td>
+        <td class="num"><a class="btn btn-sm" href="{% url 'order_report' order.pk %}">รายงานผล</a></td></tr>
+      {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card table-wrap">
+    <h2>รอยืนยันผล</h2>
+    <table>
+      {% for result_set in to_review %}
+      <tr><td>{{ result_set.order.specimen.number }}</td><td>{{ result_set.order.visit.client.uic }}</td>
+        <td>{{ result_set.order.test_type.name }}{% if result_set.version > 1 %} <span class="badge badge-warn">ผลแก้ไข</span>{% endif %}
+          <div class="muted small">รายงานโดย {{ result_set.reported_by.username }}</div></td>
+        <td class="num"><a class="btn btn-sm" href="{% url 'result_review' result_set.pk %}">ตรวจและยืนยัน</a></td></tr>
+      {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+    </table>
+  </section>
+  <section class="card table-wrap">
+    <h2>ยืนยันแล้วล่าสุด</h2>
+    <table>
+      {% for order in confirmed %}
+      <tr><td>{{ order.specimen.number }}</td><td>{{ order.visit.client.uic }}</td><td>{{ order.test_type.name }}</td>
+        <td class="num"><a class="btn btn-ghost btn-sm" href="{% url 'order_report' order.pk %}">แก้ผล</a></td></tr>
+      {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+    </table>
+  </section>
+</div>
 {% endblock %}

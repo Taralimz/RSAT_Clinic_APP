@@ -1,23 +1,34 @@
 {% extends "base.html" %}
 {% block title %}ผู้รับบริการ{% endblock %}
 {% block content %}
-<h1>ผู้รับบริการ</h1>
-<form method="get">
-  <p><label for="id_q">ค้นหาด้วย UIC</label>
-    <input id="id_q" name="q" value="{{ query }}"></p>
+<div class="page-head">
+  <div><h1>ผู้รับบริการ</h1><p class="sub">ค้นหาด้วย UIC (พิมพ์ต้น ๆ ได้) หรือ HN ของสาขานี้แบบเต็ม</p></div>
+  {% if nav.register %}<div class="actions"><a class="btn" href="{% url 'client_new' %}">+ ลงทะเบียน</a></div>{% endif %}
+</div>
+<form method="get" class="inline-form card" role="search">
+  <label for="id_q" class="sr-only">ค้นหาด้วย UIC หรือ HN</label>
+  <input id="id_q" name="q" value="{{ query }}" placeholder="UIC หรือ HN" autofocus>
   <button type="submit">ค้นหา</button>
+  {% if query %}<a class="btn btn-ghost" href="{% url 'client_list' %}">ล้าง</a>{% endif %}
 </form>
-<table>
-  <tr><th>UIC</th><th>ชื่อเล่น</th></tr>
-  {% for client, nickname in rows %}
-  <tr>
-    <td><a href="{% url 'client_detail' client.pk %}">{{ client.uic }}</a></td>
-    <td>{{ nickname }}</td>
-  </tr>
-  {% empty %}
-  <tr><td colspan="2">ไม่พบรายการ</td></tr>
-  {% endfor %}
-</table>
-{% if page.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page.previous_page_number }}">ก่อนหน้า</a>{% endif %}
-{% if page.has_next %}<a href="?q={{ query|urlencode }}&page={{ page.next_page_number }}">ถัดไป</a>{% endif %}
+<div class="card table-wrap">
+  <table>
+    <tr><th>UIC</th><th>ชื่อเล่น</th></tr>
+    {% for client, nickname in rows %}
+    <tr>
+      <td><a href="{% url 'client_detail' client.pk %}">{{ client.uic }}</a></td>
+      <td>{{ nickname|default:"-" }}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="2" class="empty">ไม่พบรายการ{% if query %} ลองตรวจตัวสะกด หรือ<a href="{% url 'client_new' %}">ลงทะเบียนใหม่</a>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% if page.has_other_pages %}
+<nav class="pager" aria-label="หน้า">
+  {% if page.has_previous %}<a class="btn btn-secondary btn-sm" href="?q={{ query|urlencode }}&page={{ page.previous_page_number }}">ก่อนหน้า</a>{% endif %}
+  <span class="muted">หน้า {{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-secondary btn-sm" href="?q={{ query|urlencode }}&page={{ page.next_page_number }}">ถัดไป</a>{% endif %}
+</nav>
+{% endif %}
 {% endblock %}

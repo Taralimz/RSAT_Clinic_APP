@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block title %}เพิ่มเจ้าหน้าที่{% endblock %}
 {% block content %}
-<h1>เพิ่มเจ้าหน้าที่</h1>
-<p>ถ้าชื่อผู้ใช้นี้มีอยู่แล้ว ระบบจะเพิ่มคนเดิมเข้าสาขานี้ด้วยบทบาทที่เลือก</p>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">บันทึก</button>
-</form>
+<a class="back" href="{% url 'staff_list' %}">รายชื่อเจ้าหน้าที่</a>
+<div class="page-head"><div><h1>เพิ่มเจ้าหน้าที่</h1>
+  <p class="sub">ถ้าชื่อผู้ใช้นี้มีอยู่แล้ว ระบบจะเพิ่มคนเดิมเข้าสาขานี้ด้วยบทบาทที่เลือก</p></div></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="card">
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">บันทึก</button>
+  </form>
+</div>
 {% endblock %}

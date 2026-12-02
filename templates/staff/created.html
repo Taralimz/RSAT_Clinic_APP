@@ -1,12 +1,16 @@
 {% extends "base.html" %}
 {% block title %}เพิ่มเจ้าหน้าที่แล้ว{% endblock %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h1>เพิ่ม {{ staff_user.username }} แล้ว</h1>
-{% if password %}
-<p>รหัสผ่านชั่วคราว (แสดงครั้งเดียว): <code>{{ password }}</code></p>
-<p>แจ้งเจ้าตัวโดยตรง เจ้าตัวต้องเปลี่ยนรหัสผ่านและตั้ง 2FA เมื่อเข้าระบบครั้งแรก</p>
-{% else %}
-<p>บัญชีนี้มีอยู่แล้ว จึงใช้รหัสผ่านเดิม</p>
-{% endif %}
-<p><a href="{% url 'staff_list' %}">กลับไปรายชื่อเจ้าหน้าที่</a></p>
+<div class="card">
+  <h1>เพิ่ม {{ staff_user.username }} แล้ว</h1>
+  {% if password %}
+  <p>รหัสผ่านชั่วคราว (แสดงครั้งเดียว)</p>
+  <p class="big-code"><code>{{ password }}</code></p>
+  <p class="alert alert-warn">แจ้งเจ้าตัวโดยตรง เจ้าตัวต้องเปลี่ยนรหัสผ่านและตั้ง 2FA เมื่อเข้าระบบครั้งแรก</p>
+  {% else %}
+  <p>บัญชีนี้มีอยู่แล้ว จึงใช้รหัสผ่านเดิม</p>
+  {% endif %}
+  <a class="btn btn-secondary" href="{% url 'staff_list' %}">กลับไปรายชื่อเจ้าหน้าที่</a>
+</div>
 {% endblock %}

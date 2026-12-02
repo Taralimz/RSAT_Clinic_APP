@@ -1,18 +1,21 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}ภาพรวมวันนี้{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="300">{% endblock %}
 {% block content %}
-<h1>ภาพรวมวันนี้ {{ today.day|date:"j M Y" }} · {{ request.site.name }}</h1>
+<div class="page-head">
+  <div><h1>ภาพรวมวันนี้ {{ today.day|thdate:"long" }}</h1><p class="sub">สาขา {{ request.site.name }} · รีเฟรชเองทุก 5 นาที</p></div>
+</div>
 <h2>Visit วันนี้</h2>
-<table>
-  {% for label, count in today.visits_by_status %}<tr><th>{{ label }}</th><td>{{ count }}</td></tr>{% endfor %}
-</table>
+<div class="stats">
+  {% for label, count in today.visits_by_status %}<div class="stat"><div class="value">{{ count }}</div><div class="label">{{ label }}</div></div>{% endfor %}
+</div>
 <h2>งานค้าง</h2>
-<table>
-  <tr><th>ผลยืนยันแล้วยังไม่บันทึกการแจ้ง</th><td>{{ today.unnotified }}</td></tr>
-  <tr><th>รายการตรวจที่ผลยังไม่ยืนยัน</th><td>{{ today.pending_orders }}</td></tr>
-  <tr><th>ส่งต่อที่ยังรอ</th><td>{{ today.referrals_waiting }} (เกินเกณฑ์ {{ today.referrals_overdue }})</td></tr>
-  <tr><th>นัดวันนี้</th><td>{{ today.appointments_due }}</td></tr>
-  <tr><th>นัดที่เลยวันแล้วยังไม่บันทึก</th><td>{{ today.appointments_overdue }}</td></tr>
-</table>
+<div class="stats">
+  <div class="stat{% if today.unnotified %} alert-tone{% endif %}"><div class="value">{{ today.unnotified }}</div><div class="label">ผลยืนยันแล้วยังไม่บันทึกการแจ้ง</div></div>
+  <div class="stat"><div class="value">{{ today.pending_orders }}</div><div class="label">รายการตรวจที่ผลยังไม่ยืนยัน</div></div>
+  <div class="stat{% if today.referrals_overdue %} alert-tone{% endif %}"><div class="value">{{ today.referrals_waiting }}</div><div class="label">ส่งต่อที่ยังรอ (เกินเกณฑ์ {{ today.referrals_overdue }})</div></div>
+  <div class="stat"><div class="value">{{ today.appointments_due }}</div><div class="label">นัดวันนี้</div></div>
+  <div class="stat{% if today.appointments_overdue %} alert-tone{% endif %}"><div class="value">{{ today.appointments_overdue }}</div><div class="label">นัดที่เลยวันแล้วยังไม่บันทึก</div></div>
+</div>
 {% endblock %}

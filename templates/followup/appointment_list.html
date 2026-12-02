@@ -1,12 +1,30 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}นัดหมาย{% endblock %}
 {% block content %}
-<h1>นัดหมาย {{ work.day|date:"j M Y" }}</h1>
-<form method="get"><label for="id_day">วันที่</label><input id="id_day" type="date" name="day" value="{{ work.day|date:'Y-m-d' }}"><button type="submit">ดู</button></form>
-<h2>นัดวันนี้ ({{ work.due|length }})</h2>
-{% include "followup/_appointment_rows.html" with rows=work.due %}
-<h2>เลยวันนัด ยังไม่ได้บันทึก ({{ work.overdue|length }})</h2>
-{% include "followup/_appointment_rows.html" with rows=work.overdue %}
-<h2>ขาดนัด รอติดตาม ({{ work.missed|length }})</h2>
-{% include "followup/_appointment_rows.html" with rows=work.missed %}
+<div class="page-head">
+  <div><h1>นัดหมาย {{ work.day|thdate:"long" }}</h1><p class="sub">งานประจำวัน: นัดวันนี้ นัดที่เลยแล้ว และขาดนัดที่ต้องติดตาม</p></div>
+  <form method="get" class="inline-form">
+    <label for="id_day" class="sr-only">วันที่</label>
+    <input id="id_day" type="date" name="day" value="{{ work.day|date:'Y-m-d' }}">
+    <button type="submit" class="btn-secondary">ดู</button>
+  </form>
+</div>
+<div class="stats">
+  <div class="stat"><div class="value">{{ work.due|length }}</div><div class="label">นัดวันนี้</div></div>
+  <div class="stat{% if work.overdue %} alert-tone{% endif %}"><div class="value">{{ work.overdue|length }}</div><div class="label">เลยวันนัด ยังไม่บันทึก</div></div>
+  <div class="stat{% if work.missed %} alert-tone{% endif %}"><div class="value">{{ work.missed|length }}</div><div class="label">ขาดนัด รอติดตาม</div></div>
+</div>
+<section class="card table-wrap">
+  <h2>นัดวันนี้ ({{ work.due|length }})</h2>
+  {% include "followup/_appointment_rows.html" with rows=work.due %}
+</section>
+<section class="card table-wrap">
+  <h2>เลยวันนัด ยังไม่ได้บันทึก ({{ work.overdue|length }})</h2>
+  {% include "followup/_appointment_rows.html" with rows=work.overdue %}
+</section>
+<section class="card table-wrap">
+  <h2>ขาดนัด รอติดตาม ({{ work.missed|length }})</h2>
+  {% include "followup/_appointment_rows.html" with rows=work.missed %}
+</section>
 {% endblock %}

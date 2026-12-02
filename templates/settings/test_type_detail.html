@@ -1,113 +1,135 @@
 {% extends "base.html" %}
 {% block title %}{{ test_type.name }}{% endblock %}
 {% block content %}
-<h1>{{ test_type.name }} <code>{{ test_type.code }}</code></h1>
+<a class="back" href="{% url 'test_type_list' %}">แคตตาล็อกการตรวจ</a>
+<div class="page-head"><div><h1>{{ test_type.name }} <code>{{ test_type.code }}</code></h1>
+  <p class="sub">ทุกค่าในหน้านี้เป็นค่าตั้งกลาง มีผลกับทุกสาขา</p></div></div>
 
-<h2>กฎแปลผล</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="set_rule">
-  <select name="rule_code" aria-label="กฎแปลผล">
-    <option value="">ไม่มีกฎแปลผล (บันทึกเฉพาะค่า)</option>
-    {% for rule in rules %}<option value="{{ rule.code }}"{% if rule.code == test_type.interpretation_rule_code %} selected{% endif %}>{{ rule.code }} {{ rule.name }}</option>{% endfor %}
-  </select>
-  <button type="submit">บันทึก</button>
-</form>
+<div class="grid grid-2">
+  <section class="card">
+    <h2>กฎแปลผล</h2>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set_rule">
+      <select name="rule_code" aria-label="กฎแปลผล">
+        <option value="">ไม่มีกฎแปลผล (บันทึกเฉพาะค่า)</option>
+        {% for rule in rules %}<option value="{{ rule.code }}"{% if rule.code == test_type.interpretation_rule_code %} selected{% endif %}>{{ rule.code }} {{ rule.name }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-sm">บันทึก</button>
+    </form>
+  </section>
 
-<h2>งานต่อตามผลสรุป</h2>
-<ul>
-  {% for item in follow_ups %}
-  <li>ผล <code>{{ item.result }}</code> → {{ item.get_action_display }}{% if item.appointment_type %} ({{ item.appointment_type.name }}){% endif %}{% if not item.is_active %} (ปิดใช้งาน){% endif %}
-    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="follow_up" value="{{ item.pk }}">
-      <button type="submit" name="action" value="toggle_follow_up">สลับสถานะ</button></form></li>
-  {% empty %}<li>ยังไม่มี</li>{% endfor %}
-</ul>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="add_follow_up">
-  <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุป">
-  <select name="follow_up_action" aria-label="งานที่สร้าง">
-    {% for value, label in follow_up_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-  </select>
-  <select name="appointment_type" aria-label="ประเภทนัด">
-    <option value="">ไม่ใช้ประเภทนัด</option>
-    {% for item in appointment_types %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
-  </select>
-  <button type="submit">เพิ่ม</button>
-</form>
+  <section class="card">
+    <h2>การนับในรายงาน</h2>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set_report_group">
+      <label for="id_report_group" class="sr-only">กลุ่มในรายงาน</label>
+      <select id="id_report_group" name="report_group">
+        <option value="">ไม่นับในรายงานกลุ่มการตรวจ</option>
+        {% for group in report_groups %}<option value="{{ group.code }}"{% if group.code == test_type.report_group %} selected{% endif %}>{{ group.label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-sm">บันทึก</button>
+    </form>
+    <table>
+      {% for item in result_classes %}
+      <tr><td>ผล <code>{{ item.result }}</code> นับเป็น <strong>{{ item.get_category_display }}</strong></td>
+        <td class="num"><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="result_class" value="{{ item.pk }}">
+          <button type="submit" name="action" value="remove_result_class" class="btn-danger btn-sm" data-confirm="ลบการจัดกลุ่มของผล {{ item.result }}?">ลบ</button></form></td></tr>
+      {% empty %}<tr><td class="muted small">ยังไม่ได้กำหนดว่าผลใดนับเป็นบวก (ผลที่ไม่กำหนดนับเป็น "ไม่จัดกลุ่ม")</td></tr>{% endfor %}
+    </table>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="set_result_class">
+      <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุปที่จะจัดกลุ่ม">
+      <select name="category" aria-label="นับเป็น">
+        {% for value, label in result_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-sm">บันทึก</button>
+    </form>
+  </section>
+</div>
 
-<h2>การนับในรายงาน</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="set_report_group">
-  <label for="id_report_group">กลุ่มในรายงาน</label>
-  <select id="id_report_group" name="report_group">
-    <option value="">ไม่นับในรายงานกลุ่มการตรวจ</option>
-    {% for group in report_groups %}<option value="{{ group.code }}"{% if group.code == test_type.report_group %} selected{% endif %}>{{ group.label }}</option>{% endfor %}
-  </select>
-  <button type="submit">บันทึก</button>
-</form>
-<ul>
-  {% for item in result_classes %}
-  <li>ผล <code>{{ item.result }}</code> นับเป็น {{ item.get_category_display }}
-    <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="result_class" value="{{ item.pk }}">
-      <button type="submit" name="action" value="remove_result_class">ลบ</button></form></li>
-  {% empty %}<li>ยังไม่ได้กำหนดว่าผลใดนับเป็นบวก (ผลที่ไม่กำหนดนับเป็น "ไม่จัดกลุ่ม")</li>{% endfor %}
-</ul>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="set_result_class">
-  <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุปที่จะจัดกลุ่ม">
-  <select name="category" aria-label="นับเป็น">
-    {% for value, label in result_categories %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
-  </select>
-  <button type="submit">บันทึก</button>
-</form>
+<section class="card">
+  <h2>งานต่อตามผลสรุป</h2>
+  <table>
+    {% for item in follow_ups %}
+    <tr><td>ผล <code>{{ item.result }}</code> → {{ item.get_action_display }}{% if item.appointment_type %} ({{ item.appointment_type.name }}){% endif %}
+        {% if not item.is_active %}<span class="badge badge-muted">ปิดใช้งาน</span>{% endif %}</td>
+      <td class="num"><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="follow_up" value="{{ item.pk }}">
+        <button type="submit" name="action" value="toggle_follow_up" class="btn-ghost btn-sm">{% if item.is_active %}ปิดใช้งาน{% else %}เปิดใช้งาน{% endif %}</button></form></td></tr>
+    {% empty %}<tr><td class="muted">ยังไม่มี</td></tr>{% endfor %}
+  </table>
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_follow_up">
+    <input name="result" placeholder="ผลสรุป เช่น positive" aria-label="ผลสรุป">
+    <select name="follow_up_action" aria-label="งานที่สร้าง">
+      {% for value, label in follow_up_actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    <select name="appointment_type" aria-label="ประเภทนัด">
+      <option value="">ไม่ใช้ประเภทนัด</option>
+      {% for item in appointment_types %}<option value="{{ item.pk }}">{{ item.name }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn-sm">เพิ่ม</button>
+  </form>
+</section>
 
 <h2>การทดสอบย่อย</h2>
 {% for assay in assays %}
 <fieldset>
-  <legend>{{ assay.name }} <code>{{ assay.code }}</code> · {{ assay.get_kind_display }}{% if assay.unit %} · {{ assay.unit }}{% endif %}{% if not assay.is_active %} (ปิดใช้งาน){% endif %}</legend>
-  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
-    <button type="submit" name="action" value="toggle_assay">{% if assay.is_active %}ปิดการใช้งาน{% else %}เปิดใช้งาน{% endif %}</button></form>
-  {% if assay.kind == "choice" %}
-  <p>ตัวเลือกผล:</p>
-  <ul>{% for option in assay.options.all %}
-    <li><code>{{ option.code }}</code> {{ option.label }}{% if not option.is_active %} (ปิดใช้งาน){% endif %}
-      <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="option" value="{{ option.pk }}">
-        <button type="submit" name="action" value="toggle_option">สลับสถานะ</button></form></li>
-  {% endfor %}</ul>
-  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
-    <input name="code" placeholder="รหัส เช่น reactive" aria-label="รหัสตัวเลือก">
-    <input name="label" placeholder="ข้อความ" aria-label="ข้อความตัวเลือก">
-    <button type="submit" name="action" value="add_option">เพิ่มตัวเลือก</button></form>
-  {% endif %}
-  <p>ชุดตรวจ:</p>
-  <ul>{% for kit in assay.kits.all %}
-    <li>{{ kit }}{% if not kit.is_active %} (ปิดใช้งาน){% endif %}
-      <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="kit" value="{{ kit.pk }}">
-        <button type="submit" name="action" value="toggle_kit">สลับสถานะ</button></form></li>
-  {% endfor %}</ul>
-  <form method="post">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
-    <input name="brand" placeholder="ยี่ห้อ" aria-label="ยี่ห้อ">
-    <input name="lot" placeholder="Lot" aria-label="Lot">
-    <input name="expiry_date" type="date" aria-label="วันหมดอายุ">
-    <button type="submit" name="action" value="add_kit">เพิ่มชุดตรวจ</button></form>
+  <legend>{{ assay.name }} <code>{{ assay.code }}</code> · {{ assay.get_kind_display }}{% if assay.unit %} · {{ assay.unit }}{% endif %}{% if not assay.is_active %} <span class="badge badge-muted">ปิดใช้งาน</span>{% endif %}</legend>
+  <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+    <button type="submit" name="action" value="toggle_assay" class="btn-ghost btn-sm">{% if assay.is_active %}ปิดการใช้งาน{% else %}เปิดใช้งาน{% endif %}</button></form>
+  <div class="grid grid-2">
+    {% if assay.kind == "choice" %}
+    <div>
+      <h3>ตัวเลือกผล</h3>
+      <table>{% for option in assay.options.all %}
+        <tr><td><code>{{ option.code }}</code> {{ option.label }}{% if not option.is_active %} <span class="badge badge-muted">ปิด</span>{% endif %}</td>
+          <td class="num"><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="option" value="{{ option.pk }}">
+            <button type="submit" name="action" value="toggle_option" class="btn-ghost btn-sm">{% if option.is_active %}ปิด{% else %}เปิด{% endif %}</button></form></td></tr>
+      {% endfor %}</table>
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+        <input name="code" placeholder="รหัส เช่น reactive" aria-label="รหัสตัวเลือก">
+        <input name="label" placeholder="ข้อความ" aria-label="ข้อความตัวเลือก">
+        <button type="submit" name="action" value="add_option" class="btn-sm">เพิ่มตัวเลือก</button></form>
+    </div>
+    {% endif %}
+    <div>
+      <h3>ชุดตรวจ</h3>
+      <table>{% for kit in assay.kits.all %}
+        <tr><td>{{ kit }}{% if not kit.is_active %} <span class="badge badge-muted">ปิด</span>{% endif %}</td>
+          <td class="num"><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="kit" value="{{ kit.pk }}">
+            <button type="submit" name="action" value="toggle_kit" class="btn-ghost btn-sm">{% if kit.is_active %}ปิด{% else %}เปิด{% endif %}</button></form></td></tr>
+      {% empty %}<tr><td class="muted small">ยังไม่มีชุดตรวจ</td></tr>{% endfor %}</table>
+      <form method="post" class="inline-form">{% csrf_token %}<input type="hidden" name="assay" value="{{ assay.pk }}">
+        <input name="brand" placeholder="ยี่ห้อ" aria-label="ยี่ห้อ">
+        <input name="lot" placeholder="Lot" aria-label="Lot">
+        <input name="expiry_date" type="date" aria-label="วันหมดอายุ">
+        <button type="submit" name="action" value="add_kit" class="btn-sm">เพิ่มชุดตรวจ</button></form>
+    </div>
+  </div>
 </fieldset>
 {% endfor %}
 
-<h2>เพิ่มการทดสอบย่อย</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="add_assay">
-  <p><label for="id_code">รหัสตัวแปร (ใช้ในกฎแปลผล เช่น a1)</label><input id="id_code" name="code"></p>
-  <p><label for="id_name">ชื่อ</label><input id="id_name" name="name"></p>
-  <p><label for="id_kind">ชนิดผล</label><select id="id_kind" name="kind">
-    {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
-  <p><label for="id_unit">หน่วย</label><input id="id_unit" name="unit"></p>
-  <p><label for="id_min">ค่าต่ำสุดที่ยอมรับ</label><input id="id_min" name="min_value" inputmode="decimal"></p>
-  <p><label for="id_max">ค่าสูงสุดที่ยอมรับ</label><input id="id_max" name="max_value" inputmode="decimal"></p>
-  <button type="submit">เพิ่ม</button>
-</form>
-<p><a href="{% url 'test_type_list' %}">กลับไปแคตตาล็อก</a></p>
+<section class="card">
+  <h2>เพิ่มการทดสอบย่อย</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_assay">
+    <div class="form-row">
+      <p><label for="id_code">รหัสตัวแปร</label><input id="id_code" name="code"><span class="hint">ใช้ในกฎแปลผล เช่น a1</span></p>
+      <p><label for="id_name">ชื่อ</label><input id="id_name" name="name"></p>
+      <p><label for="id_kind">ชนิดผล</label><select id="id_kind" name="kind">
+        {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
+    </div>
+    <div class="form-row">
+      <p><label for="id_unit">หน่วย</label><input id="id_unit" name="unit"></p>
+      <p><label for="id_min">ค่าต่ำสุดที่ยอมรับ</label><input id="id_min" name="min_value" inputmode="decimal"></p>
+      <p><label for="id_max">ค่าสูงสุดที่ยอมรับ</label><input id="id_max" name="max_value" inputmode="decimal"></p>
+    </div>
+    <button type="submit">เพิ่ม</button>
+  </form>
+</section>
 {% endblock %}

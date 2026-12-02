@@ -1,15 +1,22 @@
 {% extends "base.html" %}
 {% block title %}ตั้งค่า 2FA{% endblock %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h1>ตั้งค่ายืนยันตัวตน 2 ขั้น</h1>
-<p>สแกน QR ด้วยแอป Authenticator แล้วกรอกรหัส 6 หลัก</p>
-{{ qr }}
-<p>หรือกรอกรหัสนี้ในแอป: <code>{{ secret }}</code></p>
-{% if error %}<p class="error">รหัสไม่ถูกต้อง</p>{% endif %}
-<form method="post">
-  {% csrf_token %}
-  <label for="id_token">รหัส 6 หลัก</label>
-  <input id="id_token" name="token" inputmode="numeric" autocomplete="one-time-code" required autofocus>
-  <button type="submit">ยืนยัน</button>
-</form>
+<div class="card">
+  <h1>ตั้งค่ายืนยันตัวตน 2 ขั้น</h1>
+  <ol>
+    <li>เปิดแอป Authenticator ในมือถือ เช่น Google หรือ Microsoft Authenticator</li>
+    <li>สแกน QR นี้ หรือกรอกรหัสด้านล่างในแอป</li>
+    <li>กรอกเลข 6 หลักที่แอปแสดง</li>
+  </ol>
+  <div>{{ qr }}</div>
+  <p class="small">รหัสสำหรับกรอกเอง: <code>{{ secret }}</code></p>
+  {% if error %}<p class="error" role="alert">รหัสไม่ถูกต้อง ลองใหม่ด้วยเลขชุดล่าสุดในแอป</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <p><label for="id_token">รหัส 6 หลัก</label>
+      <input id="id_token" name="token" inputmode="numeric" autocomplete="one-time-code" required autofocus></p>
+    <button type="submit" class="btn-block">ยืนยัน</button>
+  </form>
+</div>
 {% endblock %}

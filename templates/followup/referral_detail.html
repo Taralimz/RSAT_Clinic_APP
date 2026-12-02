@@ -1,83 +1,119 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}การส่งต่อ {{ referral.client.uic }}{% endblock %}
 {% block content %}
-<p><a href="{% url 'referral_list' %}">กลับไปรายการส่งต่อ</a></p>
-<h1>การส่งต่อ {{ referral.client.uic }}{% if nickname %} ({{ nickname }}){% endif %}</h1>
-<ul>
-  <li>เหตุผล: {{ referral.reason }}</li>
-  <li>สถานะ: <strong>{{ referral.get_status_display }}</strong></li>
-  <li>{% if referral.diagnosis_id %}แจ้งผล{% else %}เริ่มนับจากวันส่งต่อ{% endif %}: {% if timing.known_on %}{{ timing.known_on|date:"j M Y" }}{% else %}ยังไม่ได้แจ้งผล{% endif %}</li>
-  {% if referral.treatment_started_on %}<li>เริ่มรักษา/รับบริการ: {{ referral.treatment_started_on|date:"j M Y" }}{% if timing.days_to_treatment is not None %} ({{ timing.days_to_treatment }} วัน){% endif %}</li>
-  {% elif timing.days_waiting is not None %}<li>ผ่านมา {{ timing.days_waiting }} วัน{% if timing.overdue %} <strong class="error">เกินเกณฑ์ {{ threshold }} วัน</strong>{% endif %}</li>{% endif %}
-  {% if referral.is_internal %}<li>ปลายทาง: บริการ{{ referral.target_module.name }} (ภายใน ปิดเองเมื่อเริ่มบริการ)</li>
-  {% else %}<li>ปลายทาง: {{ referral.facility.name|default:"ยังไม่ระบุ" }}</li>{% endif %}
-  <li>สิทธิการรักษา: {{ right_label|default:"ยังไม่ระบุ" }}</li>
-</ul>
+<a class="back" href="{% url 'referral_list' %}">กลับไปรายการส่งต่อ</a>
+<div class="page-head">
+  <div><h1>การส่งต่อ {{ referral.client.uic }}{% if nickname %} ({{ nickname }}){% endif %}</h1>
+    <p class="sub">{{ referral.reason }}</p></div>
+  <div class="actions">{{ referral.status|badge:referral.get_status_display }}
+    <a class="btn btn-secondary btn-sm" href="{% url 'client_detail' referral.client_id %}">โปรไฟล์</a></div>
+</div>
 
-{% if not closed %}
-<h2>เปลี่ยนสถานะ</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="status">
-  <p><label for="id_status">สถานะใหม่</label>
-    <select id="id_status" name="status">{% for value, label in next_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
-  <p><label for="id_event_date">วันที่ (ว่างไว้ = วันนี้ ต้องระบุเมื่อเริ่มรักษา)</label><input id="id_event_date" type="date" name="event_date"></p>
-  <p><label for="id_note">หมายเหตุ (ต้องระบุเมื่อหายจากการติดตามหรือปฏิเสธ ห้ามใส่ชื่อหรือเลขบัตร)</label><textarea id="id_note" name="note" maxlength="1000"></textarea></p>
-  <button type="submit">บันทึกสถานะ</button>
-</form>
+<div class="layout-side">
+  <div>
+    <section class="card">
+      <dl class="details">
+        <dt>{% if referral.diagnosis_id %}แจ้งผล{% else %}เริ่มนับจากวันส่งต่อ{% endif %}</dt>
+        <dd>{% if timing.known_on %}{{ timing.known_on|thdate:"long" }}{% else %}ยังไม่ได้แจ้งผล{% endif %}</dd>
+        {% if referral.treatment_started_on %}
+        <dt>เริ่มรักษา/รับบริการ</dt><dd>{{ referral.treatment_started_on|thdate:"long" }}{% if timing.days_to_treatment is not None %} ({{ timing.days_to_treatment }} วัน){% endif %}</dd>
+        {% elif timing.days_waiting is not None %}
+        <dt>ผ่านมา</dt><dd>{{ timing.days_waiting }} วัน{% if timing.overdue %} <span class="badge badge-danger">เกินเกณฑ์ {{ threshold }} วัน</span>{% endif %}</dd>
+        {% endif %}
+        <dt>ปลายทาง</dt>
+        <dd>{% if referral.is_internal %}บริการ{{ referral.target_module.name }} (ภายใน ปิดเองเมื่อเริ่มบริการ){% else %}{{ referral.facility.name|default:"ยังไม่ระบุ" }}{% endif %}</dd>
+        <dt>สิทธิการรักษา</dt><dd>{{ right_label|default:"ยังไม่ระบุ" }}</dd>
+      </dl>
+    </section>
 
-<h2>สิทธิการรักษา</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="insurance">
-  <p><label for="id_right">สิทธิการรักษาของผู้รับบริการ (ใช้ร่วมกันทุกสาขา)</label>
-    <select id="id_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
-      {% for right in rights %}<option value="{{ right.code }}"{% if right.code == referral.client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
-    </select></p>
-  <button type="submit">บันทึกสิทธิ</button>
-</form>
+    {% if not closed %}
+    <section class="card">
+      <h2>เปลี่ยนสถานะ</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="status">
+        <div class="form-row">
+          <p><label for="id_status">สถานะใหม่</label>
+            <select id="id_status" name="status">{% for value, label in next_statuses %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></p>
+          <p><label for="id_event_date">วันที่</label><input id="id_event_date" type="date" name="event_date">
+            <span class="hint">ว่างไว้ = วันนี้ ต้องระบุเมื่อเริ่มรักษา</span></p>
+        </div>
+        <p><label for="id_note">หมายเหตุ</label><textarea id="id_note" name="note" maxlength="1000"></textarea>
+          <span class="hint">ต้องระบุเมื่อหายจากการติดตามหรือปฏิเสธ ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+        <button type="submit">บันทึกสถานะ</button>
+      </form>
+    </section>
 
-<h2>ปลายทางและผลตอบกลับ</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="details">
-  {% if not referral.is_internal %}
-  <p><label for="id_facility">สถานพยาบาลปลายทาง</label>
-    <select id="id_facility" name="facility"><option value="">ยังไม่ระบุ</option>
-      {% for facility in facilities %}<option value="{{ facility.pk }}"{% if facility.pk == referral.facility_id %} selected{% endif %}>{{ facility.name }}</option>{% endfor %}
-    </select></p>
-  {% endif %}
-  <p><label for="id_response">ผลตอบกลับจากปลายทาง (ห้ามใส่ชื่อหรือเลขบัตร)</label><textarea id="id_response" name="destination_response" maxlength="2000">{{ referral.destination_response }}</textarea></p>
-  <button type="submit">บันทึก</button>
-</form>
-{% elif referral.destination_response %}
-<h2>ผลตอบกลับจากปลายทาง</h2>
-<p>{{ referral.destination_response|linebreaksbr }}</p>
-{% endif %}
+    <section class="card">
+      <h2>ปลายทางและผลตอบกลับ</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="details">
+        {% if not referral.is_internal %}
+        <p><label for="id_facility">สถานพยาบาลปลายทาง</label>
+          <select id="id_facility" name="facility"><option value="">ยังไม่ระบุ</option>
+            {% for facility in facilities %}<option value="{{ facility.pk }}"{% if facility.pk == referral.facility_id %} selected{% endif %}>{{ facility.name }}</option>{% endfor %}
+          </select></p>
+        {% endif %}
+        <p><label for="id_response">ผลตอบกลับจากปลายทาง</label><textarea id="id_response" name="destination_response" maxlength="2000">{{ referral.destination_response }}</textarea>
+          <span class="hint">ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+        <button type="submit">บันทึก</button>
+      </form>
+    </section>
+    {% elif referral.destination_response %}
+    <section class="card">
+      <h2>ผลตอบกลับจากปลายทาง</h2>
+      <p>{{ referral.destination_response|linebreaksbr }}</p>
+    </section>
+    {% endif %}
 
-<h2>ผู้รับผิดชอบติดตาม</h2>
-<ul>
-  {% for assignment in assignments %}
-  <li>{{ assignment.user.username }}
-    {% if can_assign %}<form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="unassign"><input type="hidden" name="assignment" value="{{ assignment.pk }}"><button type="submit" style="width:auto">ยกเลิก</button></form>{% endif %}
-  </li>
-  {% empty %}<li>ยังไม่มอบหมาย</li>{% endfor %}
-</ul>
-{% if can_assign and assignable %}
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="assign">
-  <p><label for="id_user">มอบหมายให้</label>
-    <select id="id_user" name="user">{% for membership in assignable %}<option value="{{ membership.user.pk }}">{{ membership.user.username }}</option>{% endfor %}</select></p>
-  <button type="submit">มอบหมาย</button>
-</form>
-{% endif %}
+    <section class="card table-wrap">
+      <h2>ประวัติ</h2>
+      <table>
+        <tr><th>วันที่</th><th>สถานะ</th><th>หมายเหตุ</th><th>ผู้บันทึก</th></tr>
+        {% for event in events %}
+        <tr><td class="nowrap">{{ event.event_date|thdate:"long" }}</td><td>{{ event.get_from_status_display }} → {{ event.get_to_status_display }}</td><td>{{ event.note }}</td><td>{{ event.created_by.username }}</td></tr>
+        {% empty %}<tr><td colspan="4" class="empty">ยังไม่มีการเปลี่ยนสถานะ</td></tr>{% endfor %}
+      </table>
+    </section>
+  </div>
 
-<h2>ประวัติ</h2>
-<table>
-  <tr><th>วันที่</th><th>สถานะ</th><th>หมายเหตุ</th><th>ผู้บันทึก</th></tr>
-  {% for event in events %}
-  <tr><td>{{ event.event_date|date:"j M Y" }}</td><td>{{ event.get_from_status_display }} → {{ event.get_to_status_display }}</td><td>{{ event.note }}</td><td>{{ event.created_by.username }}</td></tr>
-  {% empty %}<tr><td colspan="4">ยังไม่มีการเปลี่ยนสถานะ</td></tr>{% endfor %}
-</table>
+  <aside>
+    {% if not closed %}
+    <section class="card">
+      <h2>สิทธิการรักษา</h2>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="insurance">
+        <p><label for="id_right">สิทธิของผู้รับบริการ</label>
+          <select id="id_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
+            {% for right in rights %}<option value="{{ right.code }}"{% if right.code == referral.client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
+          </select>
+          <span class="hint">ใช้ร่วมกันทุกสาขา</span></p>
+        <button type="submit" class="btn-secondary">บันทึกสิทธิ</button>
+      </form>
+    </section>
+    {% endif %}
+
+    <section class="card">
+      <h2>ผู้รับผิดชอบติดตาม</h2>
+      <table>
+        {% for assignment in assignments %}
+        <tr><td>{{ assignment.user.username }}</td>
+          <td class="num">{% if can_assign %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="unassign"><input type="hidden" name="assignment" value="{{ assignment.pk }}"><button type="submit" class="btn-danger btn-sm" data-confirm="ยกเลิกการมอบหมาย {{ assignment.user.username }}?">ยกเลิก</button></form>{% endif %}</td></tr>
+        {% empty %}<tr><td class="empty">ยังไม่มอบหมาย</td></tr>{% endfor %}
+      </table>
+      {% if can_assign and assignable %}
+      <form method="post" class="inline-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="assign">
+        <label for="id_user" class="sr-only">มอบหมายให้</label>
+        <select id="id_user" name="user">{% for membership in assignable %}<option value="{{ membership.user.pk }}">{{ membership.user.username }}</option>{% endfor %}</select>
+        <button type="submit" class="btn-sm">มอบหมาย</button>
+      </form>
+      {% endif %}
+    </section>
+  </aside>
+</div>
 {% endblock %}

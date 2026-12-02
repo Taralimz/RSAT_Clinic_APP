@@ -1,30 +1,39 @@
 {% extends "base.html" %}
 {% block title %}ลงทะเบียน{% endblock %}
 {% block content %}
-<h1>ลงทะเบียนผู้รับบริการ</h1>
-<p>ชื่อและวันเกิดไม่บังคับ ถ้าไม่ระบุ ระบบจะออกรหัสแยกให้</p>
+<div class="page-head">
+  <div><h1>ลงทะเบียนผู้รับบริการ</h1>
+    <p class="sub">ชื่อและวันเกิดไม่บังคับ ถ้าไม่ระบุ ระบบจะออกรหัสแยกให้ ระบบจะตรวจเคสซ้ำก่อนบันทึกทุกครั้ง</p></div>
+</div>
 <form method="post" autocomplete="off">
   {% csrf_token %}
   {% if matches %}
-  <h2 class="error">พบเคสที่อาจซ้ำ</h2>
-  <p>UIC ตรงกันไม่ได้แปลว่าเป็นคนเดียวกัน กรุณาตรวจกับผู้รับบริการก่อนเลือก</p>
-  <table>
-    <tr><th>UIC</th><th>ชื่อเล่น</th><th>สาขาหลัก</th><th></th></tr>
-    {% for match in matches %}
-    <tr>
-      <td>{{ match.uic }}</td>
-      <td>{{ match.nickname }}</td>
-      <td>{{ match.home_site_name }}</td>
-      <td>
-        <input type="hidden" name="distinct" value="{{ match.client_id }}">
-        <button type="submit" name="same_client" value="{{ match.client_id }}">เป็นคนเดียวกัน</button>
-      </td>
-    </tr>
-    {% endfor %}
-  </table>
-  <p><button type="submit" name="confirm_distinct" value="1">คนละคนทั้งหมด สร้างเคสใหม่</button></p>
+  <section class="card card-warn">
+    <h2>พบเคสที่อาจซ้ำ</h2>
+    <p class="alert alert-warn">UIC ตรงกันไม่ได้แปลว่าเป็นคนเดียวกัน กรุณาตรวจกับผู้รับบริการก่อนเลือก</p>
+    <div class="table-wrap">
+      <table>
+        <tr><th>UIC</th><th>ชื่อเล่น</th><th>สาขาหลัก</th><th></th></tr>
+        {% for match in matches %}
+        <tr>
+          <td>{{ match.uic }}</td>
+          <td>{{ match.nickname|default:"-" }}</td>
+          <td>{{ match.home_site_name }}</td>
+          <td class="num">
+            <input type="hidden" name="distinct" value="{{ match.client_id }}">
+            <button type="submit" name="same_client" value="{{ match.client_id }}" class="btn-secondary btn-sm">เป็นคนเดียวกัน</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </table>
+    </div>
+    <button type="submit" name="confirm_distinct" value="1"
+      data-confirm="ยืนยันว่าเป็นคนละคนกับทุกรายการด้านบน และสร้างเคสใหม่?">คนละคนทั้งหมด สร้างเคสใหม่</button>
+  </section>
   {% endif %}
-  {{ form.as_p }}
+  <section class="card form-grid">
+    {{ form.as_p }}
+  </section>
   <button type="submit">ตรวจเคสซ้ำและบันทึก</button>
 </form>
 {% endblock %}

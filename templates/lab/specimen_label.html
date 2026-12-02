@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ specimen.number }}{% endblock %}
 {% block content %}
-<div style="border:1px dashed #000; padding:1rem; max-width:20rem; font-family:monospace">
-  <div style="font-size:1.4rem">{{ specimen.number }}</div>
+<a class="back no-print" href="{% url 'lab_worklist' %}">งาน Lab</a>
+<div class="specimen-label">
+  <div class="number">{{ specimen.number }}</div>
   <div>{{ specimen.visit.client.uic }}</div>
-  <div>{{ specimen.collected_at|date:"d/m/Y H:i" }}</div>
+  <div>{{ specimen.collected_at|thdate:"datetime" }}</div>
 </div>
-<p><button type="button" onclick="window.print()">พิมพ์</button></p>
-<p><a href="{% url 'lab_worklist' %}">กลับไปงาน Lab</a></p>
+<p class="no-print form-actions"><button type="button" data-print>พิมพ์สติกเกอร์</button>
+  <a class="btn btn-secondary" href="{% url 'lab_worklist' %}">กลับไปงาน Lab</a></p>
 {% endblock %}

@@ -1,44 +1,51 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}กระดานคิว{% endblock %}
 {% block head %}<meta http-equiv="refresh" content="30">{% endblock %}
 {% block content %}
-<h1>กระดานคิว</h1>
-<p>หน้านี้รีเฟรชเองทุก 30 วินาที</p>
-{% for column in columns %}
-{% ifchanged column.group %}{% if column.group %}<h2>{{ column.group }}</h2>{% endif %}{% endifchanged %}
-<h3>{{ column.title }} ({{ column.entries|length }})</h3>
-<table>
-  {% for entry in column.entries %}
-  <tr>
-    <td><a href="{% url 'client_detail' entry.visit.client_id %}">{{ entry.visit.client.uic }}</a> {{ entry.nickname }}</td>
-    <td>รอ {{ entry.entered_at|timesince }}
-      {% if entry.link_url %}<a href="{{ entry.link_url }}">{{ entry.link_label }}</a>{% endif %}</td>
-    <td>
-      {% if column.key == "waiting" %}
-      <form method="post" action="{% url 'service_start' entry.visit.pk %}">
-        {% csrf_token %}
-        {% for module in modules %}
-        <button type="submit" name="module" value="{{ module.code }}">เริ่ม {{ module.name }}</button>
-        {% empty %}สาขานี้ยังไม่ได้เปิดบริการ
-        {% endfor %}
-      </form>
-      {% endif %}
-      {% if entry.next_step %}
-      <form method="post" action="{% url 'service_step' entry.record.pk %}">
-        {% csrf_token %}
-        <button type="submit" name="to" value="{{ entry.next_step }}">ไป {{ entry.next_label }}</button>
-      </form>
-      {% endif %}
-      <form method="post" action="{% url 'visit_move' entry.visit.pk %}">
-        {% csrf_token %}
-        {% if entry.can_finish %}<button type="submit" name="to" value="done">จบ Visit</button>{% endif %}
-        <button type="submit" name="to" value="left">ออกก่อนรับบริการ</button>
-      </form>
-    </td>
-  </tr>
-  {% empty %}
-  <tr><td>ไม่มีเคส</td></tr>
+<div class="page-head">
+  <div><h1>กระดานคิว</h1><p class="sub">หน้านี้รีเฟรชเองทุก 30 วินาที · เวลาที่แสดงคือเวลารอในขั้นปัจจุบัน</p></div>
+  <div class="actions"><a class="btn btn-secondary" href="{% url 'session_list' %}">รอบบริการ</a>
+    {% if nav.register %}<a class="btn" href="{% url 'client_new' %}">+ ลงทะเบียน</a>{% endif %}</div>
+</div>
+<div class="board">
+  {% for column in columns %}
+  <section class="column" aria-labelledby="col-{{ forloop.counter }}">
+    {% if column.group %}<p class="board-group">{{ column.group }}</p>{% endif %}
+    <h3 id="col-{{ forloop.counter }}">{{ column.title }} <span class="count">{{ column.entries|length }}</span></h3>
+    {% for entry in column.entries %}
+    <article class="ticket">
+      <div class="who"><a href="{% url 'client_detail' entry.visit.client_id %}">{{ entry.visit.client.uic }}</a> {{ entry.nickname }}</div>
+      <div class="wait{% if entry.entered_at|long_wait:30 %} long{% endif %}">รอ {{ entry.entered_at|waited }}</div>
+      <div class="ticket-actions">
+        {% if entry.link_url %}<a class="btn btn-secondary btn-sm" href="{{ entry.link_url }}">{{ entry.link_label }}</a>{% endif %}
+        {% if column.key == "waiting" %}
+        <form method="post" action="{% url 'service_start' entry.visit.pk %}" class="inline">
+          {% csrf_token %}
+          {% for module in modules %}
+          <button type="submit" name="module" value="{{ module.code }}" class="btn-sm">เริ่ม {{ module.name }}</button>
+          {% empty %}<span class="muted small">สาขานี้ยังไม่ได้เปิดบริการ</span>
+          {% endfor %}
+        </form>
+        {% endif %}
+        {% if entry.next_step %}
+        <form method="post" action="{% url 'service_step' entry.record.pk %}" class="inline">
+          {% csrf_token %}
+          <button type="submit" name="to" value="{{ entry.next_step }}" class="btn-sm">ไป {{ entry.next_label }}</button>
+        </form>
+        {% endif %}
+        <form method="post" action="{% url 'visit_move' entry.visit.pk %}" class="inline">
+          {% csrf_token %}
+          {% if entry.can_finish %}<button type="submit" name="to" value="done" class="btn-success btn-sm">จบ Visit</button>{% endif %}
+          <button type="submit" name="to" value="left" class="btn-danger btn-sm"
+            data-confirm="บันทึกว่า {{ entry.visit.client.uic }} ออกก่อนรับบริการ? บริการที่ค้างจะถูกยกเลิก">ออกก่อนรับบริการ</button>
+        </form>
+      </div>
+    </article>
+    {% empty %}
+    <p class="empty small">ไม่มีเคส</p>
+    {% endfor %}
+  </section>
   {% endfor %}
-</table>
-{% endfor %}
+</div>
 {% endblock %}

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block title %}เลือกสาขา{% endblock %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h1>เลือกสาขาที่ทำงานวันนี้</h1>
-<form method="post">
-  {% csrf_token %}
-  {% for site in sites %}
-  <p><button type="submit" name="site" value="{{ site.pk }}">{{ site }}</button></p>
-  {% endfor %}
-</form>
+<div class="card">
+  <h1>เลือกสาขาที่ทำงานวันนี้</h1>
+  <p class="muted">ข้อมูลที่เห็นและบันทึกจะเป็นของสาขาที่เลือกเท่านั้น</p>
+  <form method="post">
+    {% csrf_token %}
+    {% for site in sites %}
+    <p><button type="submit" name="site" value="{{ site.pk }}" class="btn-secondary btn-block">{{ site }}</button></p>
+    {% endfor %}
+  </form>
+</div>
 {% endblock %}

@@ -1,178 +1,229 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}{{ client.uic }}{% endblock %}
 {% block content %}
-<h1>{{ client.uic }}</h1>
-{% if profile.nickname %}<p>ชื่อเล่น: {{ profile.nickname }}</p>{% endif %}
-<p>แสดงเฉพาะข้อมูลของสาขา {{ request.site.name }}</p>
-
-<h2>ข้อมูลผู้รับบริการ</h2>
-<table>
-  <tr><th>สิทธิการรักษา</th><td>{{ profile.insurance_label|default:"ยังไม่ระบุ" }}
-    {% if profile.can_edit_insurance %}
-    <form method="post" action="{% url 'client_insurance' client.pk %}">
-      {% csrf_token %}
-      <label for="id_insurance_right">แก้สิทธิการรักษา</label>
-      <select id="id_insurance_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
-        {% for right in profile.rights %}<option value="{{ right.code }}"{% if right.code == client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
-      </select>
-      <button type="submit">บันทึก</button>
-    </form>
-    {% endif %}</td></tr>
-  {% for code, label, recorded in profile.identifiers %}
-  <tr><th>{{ label }} ของสาขานี้</th><td>{% if recorded %}บันทึกแล้ว (ดูค่าได้ที่ข้อมูลระบุตัวตน){% else %}ยังไม่มี{% endif %}
-    {% if profile.can_edit_identifiers %}
-    <form method="post" action="{% url 'client_identifier' client.pk %}">
-      {% csrf_token %}
-      <input type="hidden" name="kind" value="{{ code }}">
-      <label for="id_identifier_{{ code }}">{% if recorded %}เปลี่ยน{% else %}บันทึก{% endif %} {{ label }}</label>
-      <input id="id_identifier_{{ code }}" name="value" maxlength="50" autocomplete="off">
-      <button type="submit">บันทึก</button>
-    </form>
-    {% endif %}</td></tr>
-  {% endfor %}
-</table>
+<a class="back" href="{% url 'client_list' %}">รายชื่อผู้รับบริการ</a>
+<div class="page-head">
+  <div>
+    <h1>{{ client.uic }}</h1>
+    <p class="sub">{% if profile.nickname %}ชื่อเล่น {{ profile.nickname }} · {% endif %}สิทธิ{{ profile.insurance_label|default:"การรักษา ยังไม่ระบุ" }} · แสดงเฉพาะข้อมูลของสาขา {{ request.site.name }}</p>
+  </div>
+</div>
 
 {% if profile.alerts %}
-<h2>ต้องดำเนินการ</h2>
-<ul>
-  {% for alert in profile.alerts %}
-  <li>{% if alert.url %}<a href="{{ alert.url }}">{{ alert.text }}</a>{% else %}{{ alert.text }}{% endif %}</li>
-  {% endfor %}
-</ul>
+<div class="alert alert-warn" role="status">
+  <strong>ต้องดำเนินการ</strong>
+  <ul>
+    {% for alert in profile.alerts %}
+    <li>{% if alert.url %}<a href="{{ alert.url }}">{{ alert.text }}</a>{% else %}{{ alert.text }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
 {% endif %}
 
-<h2>Visit วันนี้</h2>
-{% if profile.unfinished %}
-<p>มี Visit ที่ยังไม่เสร็จ สถานะ: {{ profile.unfinished.get_status_display }}
-  {% if nav.queue %}<a href="{% url 'queue_board' %}">ดูกระดานคิว</a>{% endif %}</p>
-{% if profile.addable_modules %}
-<form method="post" action="{% url 'client_add_service' client.pk %}">
-  {% csrf_token %}
-  {% for module in profile.addable_modules %}
-  <button type="submit" name="module" value="{{ module.code }}">เพิ่มบริการ {{ module.name }}</button>
-  {% endfor %}
-</form>
-{% endif %}
-{% elif can_start_visit %}
-{% if sessions %}
-<form method="post" action="{% url 'visit_start' client.pk %}">
-  {% csrf_token %}
-  <p><label for="id_session">รอบบริการ</label>
-    <select id="id_session" name="session">
-      {% for session in sessions %}<option value="{{ session.pk }}">{{ session }}</option>{% endfor %}
-    </select></p>
-  <p><label for="id_source">ที่มาของเคส</label>
-    <select id="id_source" name="source">
-      {% for source in sources %}<option value="{{ source.code }}">{{ source.label }}</option>{% endfor %}
-    </select></p>
-  <p><label for="id_source_detail">รายละเอียดที่มา เช่น แพลตฟอร์ม</label>
-    <input id="id_source_detail" name="source_detail" maxlength="100"></p>
-  <p><label for="id_module">บริการแรก</label>
-    <select id="id_module" name="module">
-      <option value="">ยังไม่เลือก (รอเลือกบริการที่กระดานคิว)</option>
-      {% for module in first_services %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
-    </select></p>
-  <button type="submit">เริ่ม Visit</button>
-</form>
-{% else %}
-<p>ยังไม่มีรอบบริการที่เปิดอยู่ <a href="{% url 'session_list' %}">เปิดรอบบริการ</a></p>
-{% endif %}
-{% else %}
-<p>ไม่มี Visit ที่กำลังดำเนินการ</p>
-{% endif %}
+<div class="layout-side">
+  <div>
+    <section class="card">
+      <h2>Visit วันนี้</h2>
+      {% if profile.unfinished %}
+      <p>มี Visit ที่ยังไม่เสร็จ {{ profile.unfinished.status|badge:profile.unfinished.get_status_display }}
+        {% if nav.queue %}<a href="{% url 'queue_board' %}">ดูกระดานคิว</a>{% endif %}</p>
+      {% if profile.addable_modules %}
+      <form method="post" action="{% url 'client_add_service' client.pk %}" class="form-actions">
+        {% csrf_token %}
+        {% for module in profile.addable_modules %}
+        <button type="submit" name="module" value="{{ module.code }}">เพิ่มบริการ {{ module.name }}</button>
+        {% endfor %}
+      </form>
+      {% endif %}
+      {% elif can_start_visit %}
+      {% if sessions %}
+      <form method="post" action="{% url 'visit_start' client.pk %}">
+        {% csrf_token %}
+        <div class="form-row">
+          <p><label for="id_session">รอบบริการ</label>
+            <select id="id_session" name="session">
+              {% for session in sessions %}<option value="{{ session.pk }}">{{ session }}</option>{% endfor %}
+            </select></p>
+          <p><label for="id_module">บริการแรก</label>
+            <select id="id_module" name="module">
+              <option value="">ยังไม่เลือก (เลือกที่กระดานคิว)</option>
+              {% for module in first_services %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
+            </select></p>
+        </div>
+        <div class="form-row">
+          <p><label for="id_source">ที่มาของเคส</label>
+            <select id="id_source" name="source">
+              {% for source in sources %}<option value="{{ source.code }}">{{ source.label }}</option>{% endfor %}
+            </select></p>
+          <p><label for="id_source_detail">รายละเอียดที่มา เช่น แพลตฟอร์ม</label>
+            <input id="id_source_detail" name="source_detail" maxlength="100"></p>
+        </div>
+        <button type="submit">เริ่ม Visit</button>
+      </form>
+      {% else %}
+      <p class="muted">ยังไม่มีรอบบริการที่เปิดอยู่</p>
+      <a class="btn btn-secondary" href="{% url 'session_list' %}">เปิดรอบบริการ</a>
+      {% endif %}
+      {% else %}
+      <p class="muted">ไม่มี Visit ที่กำลังดำเนินการ</p>
+      {% endif %}
+    </section>
 
-{% for section in profile.sections %}
-<h2>{{ section.module.name }}</h2>
-{% if section.panel.lines %}
-<table>
-  {% for label, value in section.panel.lines %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
-</table>
-{% endif %}
-{% for label, url in section.panel.links %}<a href="{{ url }}">{{ label }}</a> {% endfor %}
-{% endfor %}
+    {% for section in profile.sections %}
+    <section class="card">
+      <div class="card-head">
+        <h2>{{ section.module.name }}</h2>
+        <div class="actions">{% for label, url in section.panel.links %}<a class="btn btn-secondary btn-sm" href="{{ url }}">{{ label }}</a>{% endfor %}</div>
+      </div>
+      {% if section.panel.lines %}
+      <dl class="details">
+        {% for label, value in section.panel.lines %}<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+      </dl>
+      {% endif %}
+    </section>
+    {% endfor %}
 
-{% if profile.active_episodes or profile.ended_episodes %}
-<h2>การดูแลต่อเนื่อง</h2>
-<table>
-  {% for episode in profile.active_episodes %}
-  <tr><td>{{ episode.module.name }}</td><td>กำลังดูแล ตั้งแต่ {{ episode.started_on|date:"d/m/Y" }}</td></tr>
-  {% endfor %}
-  {% for episode in profile.ended_episodes %}
-  <tr><td>{{ episode.module.name }}</td>
-    <td>สิ้นสุด {{ episode.started_on|date:"d/m/Y" }} – {{ episode.ended_on|date:"d/m/Y" }} ({{ episode.end_reason }})</td></tr>
-  {% endfor %}
-</table>
-{% endif %}
+    {% if profile.active_episodes or profile.ended_episodes %}
+    <section class="card">
+      <h2>การดูแลต่อเนื่อง</h2>
+      <table>
+        {% for episode in profile.active_episodes %}
+        <tr><td>{{ episode.module.name }}</td><td>{{ episode.status|badge:"กำลังดูแล" }} ตั้งแต่ {{ episode.started_on|thdate }}</td></tr>
+        {% endfor %}
+        {% for episode in profile.ended_episodes %}
+        <tr><td>{{ episode.module.name }}</td>
+          <td>{{ episode.status|badge:"สิ้นสุด" }} {{ episode.started_on|thdate }} – {{ episode.ended_on|thdate }} ({{ episode.end_reason }})</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+    {% endif %}
 
-{% if profile.appointments is not None %}
-<h2>นัดหมาย</h2>
-<table>
-  {% for appointment in profile.appointments %}
-  <tr><td><a href="{% url 'appointment_detail' appointment.pk %}">{{ appointment.due_date|date:"d/m/Y" }}</a></td>
-    <td>{{ appointment.appointment_type.name }}</td>
-    <td>{{ appointment.module.name|default:"-" }}</td>
-    <td>{{ appointment.get_status_display }}</td></tr>
-  {% empty %}<tr><td>ไม่มีนัด</td></tr>{% endfor %}
-</table>
-<form method="post" action="{% url 'client_appointment' client.pk %}">
-  {% csrf_token %}
-  <p><label for="id_appointment_type">ประเภทนัด</label>
-    <select id="id_appointment_type" name="appointment_type">
-      {% for kind in profile.appointment_types %}<option value="{{ kind.pk }}">{{ kind.name }}</option>{% endfor %}
-    </select>
-    <label for="id_appointment_module">บริการ</label>
-    <select id="id_appointment_module" name="module"><option value="">ไม่ระบุ</option>
-      {% for module in profile.appointment_modules %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
-    </select>
-    <label for="id_due_date">วันนัด</label><input id="id_due_date" type="date" name="due_date"></p>
-  <p><label for="id_appointment_note">หมายเหตุ (ห้ามใส่ชื่อหรือเลขบัตร)</label>
-    <input id="id_appointment_note" name="note" maxlength="1000"></p>
-  <button type="submit">บันทึกนัด</button>
-</form>
-{% endif %}
+    <section class="card">
+      <h2>ประวัติ</h2>
+      <ul class="timeline">
+        {% for item in profile.timeline %}
+        <li><time>{{ item.at|thdate:"datetime" }}</time>
+          <div>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}<strong>{{ item.title }}</strong>{% endif %}
+            {% if item.detail %}<div class="muted small">{{ item.detail }}</div>{% endif %}</div></li>
+        {% empty %}<li class="empty">ยังไม่มีประวัติที่สาขานี้</li>{% endfor %}
+      </ul>
+    </section>
+  </div>
 
-{% if profile.referrals is not None %}
-<h2>ส่งต่อ</h2>
-<table>
-  {% for referral in profile.referrals %}
-  <tr><td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.reason }}</a></td>
-    <td>{% if referral.target_module_id %}{{ referral.target_module.name }} (ภายใน){% else %}{{ referral.facility.name|default:"ภายนอก" }}{% endif %}</td>
-    <td>{{ referral.get_status_display }}</td></tr>
-  {% empty %}<tr><td>ไม่มีการส่งต่อ</td></tr>{% endfor %}
-</table>
-{% if profile.can_refer %}
-<form method="post" action="{% url 'client_refer' client.pk %}">
-  {% csrf_token %}
-  <p><label for="id_refer_reason">เหตุผลการส่งต่อ (ห้ามใส่ชื่อหรือเลขบัตร)</label>
-    <input id="id_refer_reason" name="reason" maxlength="200"></p>
-  <p><label for="id_destination">ปลายทาง</label>
-    <select id="id_destination" name="destination">
-      <option value="">ภายนอก ยังไม่เลือกสถานพยาบาล</option>
-      {% for facility in profile.refer_facilities %}<option value="facility:{{ facility.pk }}">ภายนอก: {{ facility.name }}</option>{% endfor %}
-      {% for module in profile.refer_modules %}<option value="module:{{ module.code }}">ภายใน: {{ module.name }}</option>{% endfor %}
-    </select></p>
-  <button type="submit">ส่งต่อ</button>
-</form>
-{% endif %}
-{% endif %}
+  <aside>
+    <section class="card">
+      <h2>ข้อมูลผู้รับบริการ</h2>
+      <dl class="details">
+        <dt>สิทธิการรักษา</dt><dd>{{ profile.insurance_label|default:"ยังไม่ระบุ" }}</dd>
+        {% for code, label, recorded in profile.identifiers %}
+        <dt>{{ label }} ของสาขานี้</dt><dd>{% if recorded %}บันทึกแล้ว (ดูค่าได้ที่ข้อมูลระบุตัวตน){% else %}ยังไม่มี{% endif %}</dd>
+        {% endfor %}
+      </dl>
+      {% if profile.can_edit_insurance %}
+      <details>
+        <summary class="btn btn-ghost btn-sm">แก้สิทธิการรักษา</summary>
+        <form method="post" action="{% url 'client_insurance' client.pk %}" class="inline-form">
+          {% csrf_token %}
+          <label for="id_insurance_right" class="sr-only">สิทธิการรักษา</label>
+          <select id="id_insurance_right" name="insurance_right"><option value="">ยังไม่ระบุ</option>
+            {% for right in profile.rights %}<option value="{{ right.code }}"{% if right.code == client.insurance_right %} selected{% endif %}>{{ right.label }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn-sm">บันทึก</button>
+        </form>
+      </details>
+      {% endif %}
+      {% if profile.can_edit_identifiers %}
+      {% for code, label, recorded in profile.identifiers %}
+      <details>
+        <summary class="btn btn-ghost btn-sm">{% if recorded %}เปลี่ยน{% else %}บันทึก{% endif %} {{ label }}</summary>
+        <form method="post" action="{% url 'client_identifier' client.pk %}" class="inline-form">
+          {% csrf_token %}
+          <input type="hidden" name="kind" value="{{ code }}">
+          <label for="id_identifier_{{ code }}" class="sr-only">{{ label }}</label>
+          <input id="id_identifier_{{ code }}" name="value" maxlength="50" autocomplete="off" placeholder="{{ label }}">
+          <button type="submit" class="btn-sm">บันทึก</button>
+        </form>
+      </details>
+      {% endfor %}
+      {% endif %}
+    </section>
 
-<h2>ประวัติ</h2>
-<table>
-  {% for item in profile.timeline %}
-  <tr><td>{{ item.at|date:"d/m/Y H:i" }}</td>
-    <td>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</td>
-    <td>{{ item.detail }}</td></tr>
-  {% empty %}<tr><td>ยังไม่มีประวัติที่สาขานี้</td></tr>{% endfor %}
-</table>
+    {% if profile.appointments is not None %}
+    <section class="card">
+      <h2>นัดหมาย</h2>
+      <table>
+        {% for appointment in profile.appointments %}
+        <tr><td class="nowrap"><a href="{% url 'appointment_detail' appointment.pk %}">{{ appointment.due_date|thdate }}</a></td>
+          <td>{{ appointment.appointment_type.name }}<div class="muted small">{{ appointment.module.name|default:"-" }}</div></td>
+          <td>{{ appointment.status|badge:appointment.get_status_display }}</td></tr>
+        {% empty %}<tr><td class="empty">ไม่มีนัด</td></tr>{% endfor %}
+      </table>
+      <details>
+        <summary class="btn btn-secondary btn-sm">+ นัดใหม่</summary>
+        <form method="post" action="{% url 'client_appointment' client.pk %}">
+          {% csrf_token %}
+          <p><label for="id_appointment_type">ประเภทนัด</label>
+            <select id="id_appointment_type" name="appointment_type">
+              {% for kind in profile.appointment_types %}<option value="{{ kind.pk }}">{{ kind.name }}</option>{% endfor %}
+            </select></p>
+          <p><label for="id_appointment_module">บริการ</label>
+            <select id="id_appointment_module" name="module"><option value="">ไม่ระบุ</option>
+              {% for module in profile.appointment_modules %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
+            </select></p>
+          <p><label for="id_due_date">วันนัด</label><input id="id_due_date" type="date" name="due_date" required></p>
+          <p><label for="id_appointment_note">หมายเหตุ</label>
+            <input id="id_appointment_note" name="note" maxlength="1000">
+            <span class="hint">ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+          <button type="submit">บันทึกนัด</button>
+        </form>
+      </details>
+    </section>
+    {% endif %}
 
-{% if can_reveal %}
-<h2>ข้อมูลระบุตัวตน</h2>
-<p>การเปิดดูจะถูกบันทึกทุกครั้ง</p>
-<form method="post" action="{% url 'client_reveal' client.pk %}">
-  {% csrf_token %}
-  <p><label for="id_reason">เหตุผล</label>
-    <input id="id_reason" name="reason" maxlength="200"></p>
-  <button type="submit">เปิดดูข้อมูล</button>
-</form>
-{% endif %}
+    {% if profile.referrals is not None %}
+    <section class="card">
+      <h2>ส่งต่อ</h2>
+      <table>
+        {% for referral in profile.referrals %}
+        <tr><td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.reason }}</a>
+            <div class="muted small">{% if referral.target_module_id %}{{ referral.target_module.name }} (ภายใน){% else %}{{ referral.facility.name|default:"ภายนอก" }}{% endif %}</div></td>
+          <td>{{ referral.status|badge:referral.get_status_display }}</td></tr>
+        {% empty %}<tr><td class="empty">ไม่มีการส่งต่อ</td></tr>{% endfor %}
+      </table>
+      {% if profile.can_refer %}
+      <details>
+        <summary class="btn btn-secondary btn-sm">+ ส่งต่อ</summary>
+        <form method="post" action="{% url 'client_refer' client.pk %}">
+          {% csrf_token %}
+          <p><label for="id_refer_reason">เหตุผลการส่งต่อ</label>
+            <input id="id_refer_reason" name="reason" maxlength="200" required>
+            <span class="hint">ห้ามใส่ชื่อหรือเลขบัตร</span></p>
+          <p><label for="id_destination">ปลายทาง</label>
+            <select id="id_destination" name="destination">
+              <option value="">ภายนอก ยังไม่เลือกสถานพยาบาล</option>
+              {% for facility in profile.refer_facilities %}<option value="facility:{{ facility.pk }}">ภายนอก: {{ facility.name }}</option>{% endfor %}
+              {% for module in profile.refer_modules %}<option value="module:{{ module.code }}">ภายใน: {{ module.name }}</option>{% endfor %}
+            </select></p>
+          <button type="submit">ส่งต่อ</button>
+        </form>
+      </details>
+      {% endif %}
+    </section>
+    {% endif %}
+
+    {% if can_reveal %}
+    <section class="card">
+      <h2>ข้อมูลระบุตัวตน</h2>
+      <p class="muted small">การเปิดดูจะถูกบันทึกทุกครั้ง</p>
+      <form method="post" action="{% url 'client_reveal' client.pk %}">
+        {% csrf_token %}
+        <p><label for="id_reason">เหตุผลที่ต้องเปิดดู</label>
+          <input id="id_reason" name="reason" maxlength="200" required></p>
+        <button type="submit" class="btn-secondary">เปิดดูข้อมูล</button>
+      </form>
+    </section>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

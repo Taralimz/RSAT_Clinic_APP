@@ -56,6 +56,7 @@ docker compose run --rm -e DJANGO_DEBUG=false web python manage.py check --deplo
 | `modules/` | Service Module แต่ละตัว ห้าม import กันเอง (ดู docs/architecture.md) |
 | `client360/` | หน้าโปรไฟล์ Client 360 (`build_profile`) และ Add Service ไม่มีตารางของตัวเอง เรียก Module ผ่าน hook `panel`/`timeline` ใน registry เท่านั้น |
 | `core/audit_views.py` | หน้าดู Audit log (`/audit/`) ขอบเขตตามสาขาและสิทธิ์ `system.manage` (D88) |
+| `static/`, `core/templatetags/ui.py` | UI กลาง (D89): CSS, JS เสริม (ยืนยันก่อนกด, กันกดซ้ำ, พิมพ์), filter `badge`, `thdate`, `waited`, `long_wait` และ tag `navlink` หน้าใหม่ควรใช้ page-head + card และ `thdate` แทน `date` |
 | `reports/` | M8 รายงาน: ค่าตั้ง (`report_result_class`, `test_type.report_group`), view ใน schema `reporting` (migration 0003), ตัวชี้วัด (`indicators.py`), ภาพรวมวันนี้ (`dashboard.py`) และคำสั่ง `create_report_user` สำหรับ Metabase ถ้าแก้คอลัมน์ที่ view ใช้ ต้องสร้าง view ใหม่ใน migration เดียวกัน |
 | `modules/testing/` | Module ตรวจ HIV/STI: ขั้นและเงื่อนไขเลื่อนขั้น (`flow.py`), Pre-test (`pretest.py`), การแจ้งผล (`models.py` ตาราง `result_notification`, `notification.py`) และ hook ปิด Encounter, หน้า Pre/Post-test และส่วนในหน้า Client 360 (`profile.py`) |
 | `followup/appointments.py` | M7 นัดหมาย (R4c): สร้าง, มาตามนัด/ขาดนัด/ยกเลิก/เลื่อน, บันทึกการติดตาม (`appointment_contact`), รายการงานประจำวัน และปิดนัดเองเมื่อมารับบริการ |

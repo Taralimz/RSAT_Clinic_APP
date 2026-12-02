@@ -1,30 +1,44 @@
 {% extends "base.html" %}
 {% block title %}{{ target.username }}{% endblock %}
 {% block content %}
-<h1>{{ target.username }}</h1>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<h2>บทบาทในสาขานี้</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="revoke">
-  {% for membership in held %}
-  <p>{{ membership.role.name }}
-    <button type="submit" name="role" value="{{ membership.role.code }}">ถอดบทบาท</button></p>
-  {% endfor %}
-</form>
-<h2>เพิ่มบทบาท</h2>
-<form method="post">
-  {% csrf_token %}
-  <input type="hidden" name="action" value="grant">
-  <p><select name="role" aria-label="บทบาท">
-    {% for role in roles %}<option value="{{ role.code }}">{{ role.name }}</option>{% endfor %}
-  </select></p>
-  <button type="submit">เพิ่มบทบาท</button>
-</form>
-<h2>บัญชี</h2>
-<form method="post">
-  {% csrf_token %}
-  <p><button type="submit" name="action" value="reset_2fa">รีเซ็ต 2FA</button></p>
-  <p><button type="submit" name="action" value="deactivate">ปิดบัญชี</button></p>
-</form>
+<a class="back" href="{% url 'staff_list' %}">รายชื่อเจ้าหน้าที่</a>
+<div class="page-head"><h1>{{ target.username }}</h1></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="grid grid-2">
+  <section class="card">
+    <h2>บทบาทในสาขานี้</h2>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="revoke">
+      <table>
+        {% for membership in held %}
+        <tr><td>{{ membership.role.name }}</td>
+          <td class="num"><button type="submit" name="role" value="{{ membership.role.code }}" class="btn-danger btn-sm"
+            data-confirm="ถอดบทบาท {{ membership.role.name }} ของ {{ target.username }}?">ถอดบทบาท</button></td></tr>
+        {% empty %}<tr><td class="empty">ยังไม่มีบทบาท</td></tr>
+        {% endfor %}
+      </table>
+    </form>
+    <h3>เพิ่มบทบาท</h3>
+    <form method="post" class="inline-form">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="grant">
+      <select name="role" aria-label="บทบาท">
+        {% for role in roles %}<option value="{{ role.code }}">{{ role.name }}</option>{% endfor %}
+      </select>
+      <button type="submit">เพิ่มบทบาท</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>บัญชี</h2>
+    <p class="muted">ใช้เมื่อเจ้าตัวเปลี่ยนมือถือ หรือเลิกปฏิบัติงาน ทุกการกระทำถูกบันทึก</p>
+    <form method="post" class="form-actions">
+      {% csrf_token %}
+      <button type="submit" name="action" value="reset_2fa" class="btn-secondary"
+        data-confirm="รีเซ็ต 2FA ของ {{ target.username }}? เจ้าตัวต้องตั้ง 2FA ใหม่ตอนเข้าระบบครั้งถัดไป">รีเซ็ต 2FA</button>
+      <button type="submit" name="action" value="deactivate" class="btn-danger"
+        data-confirm="ปิดบัญชี {{ target.username }}? เจ้าตัวจะเข้าระบบไม่ได้อีก">ปิดบัญชี</button>
+    </form>
+  </section>
+</div>
 {% endblock %}

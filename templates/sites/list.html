@@ -1,32 +1,37 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}สาขา{% endblock %}
 {% block content %}
-<h1>สาขา</h1>
-{% if error %}<p class="error">{{ error }}</p>{% endif %}
-<table>
-  <tr><th>สาขา</th><th>สถานะ</th><th>เปลี่ยนสถานะ</th></tr>
-  {% for site in sites %}
-  <tr>
-    <td>{{ site }}</td>
-    <td>{{ site.get_status_display }}</td>
-    <td>
-      <form method="post" action="{% url 'site_status' site.pk %}">
-        {% csrf_token %}
-        <select name="status" aria-label="สถานะ">
-          {% for value, label in statuses %}
-          <option value="{{ value }}"{% if value == site.status %} selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        <button type="submit">บันทึก</button>
-      </form>
-    </td>
-  </tr>
-  {% endfor %}
-</table>
-<h2>เปิดสาขาใหม่</h2>
-<form method="post">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <button type="submit">สร้างสาขา</button>
-</form>
+<div class="page-head"><div><h1>สาขา</h1><p class="sub">สถานะและการเปิดสาขาใหม่</p></div></div>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="card table-wrap">
+  <table>
+    <tr><th>สาขา</th><th>สถานะ</th><th>เปลี่ยนสถานะ</th></tr>
+    {% for site in sites %}
+    <tr>
+      <td>{{ site }}</td>
+      <td>{{ site.status|badge:site.get_status_display }}</td>
+      <td>
+        <form method="post" action="{% url 'site_status' site.pk %}" class="inline-form">
+          {% csrf_token %}
+          <select name="status" aria-label="สถานะของ {{ site }}">
+            {% for value, label in statuses %}
+            <option value="{{ value }}"{% if value == site.status %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn-secondary btn-sm">บันทึก</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<section class="card">
+  <h2>เปิดสาขาใหม่</h2>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">สร้างสาขา</button>
+  </form>
+</section>
 {% endblock %}

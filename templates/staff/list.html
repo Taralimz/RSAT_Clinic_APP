@@ -1,16 +1,22 @@
 {% extends "base.html" %}
 {% block title %}เจ้าหน้าที่{% endblock %}
 {% block content %}
-<h1>เจ้าหน้าที่</h1>
-<p><a href="{% url 'staff_new' %}">เพิ่มเจ้าหน้าที่</a></p>
-<table>
-  <tr><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>สถานะ</th></tr>
-  {% for person, roles in staff %}
-  <tr>
-    <td><a href="{% url 'staff_detail' person.pk %}">{{ person.username }}</a></td>
-    <td>{% for role in roles %}{{ role.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
-    <td>{% if person.is_active %}ใช้งาน{% else %}ปิดบัญชี{% endif %}</td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="page-head">
+  <div><h1>เจ้าหน้าที่</h1><p class="sub">บัญชีและบทบาทในสาขานี้</p></div>
+  <div class="actions"><a class="btn" href="{% url 'staff_new' %}">+ เพิ่มเจ้าหน้าที่</a></div>
+</div>
+<div class="card table-wrap">
+  <table>
+    <tr><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>สถานะ</th></tr>
+    {% for person, roles in staff %}
+    <tr>
+      <td><a href="{% url 'staff_detail' person.pk %}">{{ person.username }}</a></td>
+      <td>{% for role in roles %}{{ role.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+      <td>{% if person.is_active %}<span class="badge badge-ok">ใช้งาน</span>{% else %}<span class="badge badge-muted">ปิดบัญชี</span>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" class="empty">ยังไม่มีเจ้าหน้าที่</td></tr>
+    {% endfor %}
+  </table>
+</div>
 {% endblock %}

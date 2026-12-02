@@ -1,18 +1,22 @@
 {% extends "base.html" %}
 {% block title %}ข้อมูลระบุตัวตน{% endblock %}
 {% block content %}
-<h1>ข้อมูลระบุตัวตน</h1>
-<table>
-  <tr><th>ชื่อ</th><td>{{ pii.first_name|default:"-" }}</td></tr>
-  <tr><th>นามสกุล</th><td>{{ pii.last_name|default:"-" }}</td></tr>
-  <tr><th>วันเกิด (ค.ศ.)</th><td>{{ pii.birth_date|default:"-" }}</td></tr>
-  <tr><th>เลขบัตร</th><td>{{ pii.national_id|default:"-" }}</td></tr>
-  <tr><th>เบอร์โทร</th><td>{{ pii.phone|default:"-" }}</td></tr>
-  <tr><th>LINE</th><td>{{ pii.line_id|default:"-" }}</td></tr>
-  <tr><th>ที่อยู่</th><td>{{ pii.address|default:"-" }}</td></tr>
-  {% for label, site_name, value in pii.identifiers %}
-  <tr><th>{{ label }} ({{ site_name }})</th><td>{{ value }}</td></tr>
-  {% endfor %}
-</table>
-<p><a href="{% url 'client_detail' client_id %}">กลับ</a></p>
+<a class="back" href="{% url 'client_detail' client_id %}">กลับไปโปรไฟล์</a>
+<div class="page-head"><div><h1>ข้อมูลระบุตัวตน</h1>
+  <p class="sub">การเปิดดูครั้งนี้ถูกบันทึกแล้ว ห้ามจด คัดลอก หรือถ่ายภาพหน้าจอ</p></div></div>
+<section class="card">
+  <table>
+    <tr><th scope="row">ชื่อ</th><td>{{ pii.first_name|default:"-" }}</td></tr>
+    <tr><th scope="row">นามสกุล</th><td>{{ pii.last_name|default:"-" }}</td></tr>
+    <tr><th scope="row">วันเกิด (ค.ศ.)</th><td>{{ pii.birth_date|default:"-" }}</td></tr>
+    <tr><th scope="row">เลขบัตร</th><td>{{ pii.national_id|default:"-" }}</td></tr>
+    <tr><th scope="row">เบอร์โทร</th><td>{{ pii.phone|default:"-" }}</td></tr>
+    <tr><th scope="row">LINE</th><td>{{ pii.line_id|default:"-" }}</td></tr>
+    <tr><th scope="row">ที่อยู่</th><td>{{ pii.address|default:"-" }}</td></tr>
+    {% for label, site_name, value in pii.identifiers %}
+    <tr><th scope="row">{{ label }} ({{ site_name }})</th><td>{{ value }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+<a class="btn btn-secondary" href="{% url 'client_detail' client_id %}">เสร็จแล้ว กลับไปโปรไฟล์</a>
 {% endblock %}

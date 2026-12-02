@@ -1,4 +1,4 @@
-<!doctype html>
+{% load ui %}<!doctype html>
 <html lang="th">
 <head>
   <meta charset="utf-8">
@@ -12,13 +12,13 @@
   </style>
 </head>
 <body>
-  <div class="watermark">พิมพ์โดย {{ user.username }} {{ printed_at|date:"d/m/Y H:i" }}</div>
+  <div class="watermark">พิมพ์โดย {{ user.username }} {{ printed_at|thdate:"datetime" }}</div>
   <h1>ใบผลตรวจ</h1>
   <p>{{ visit.site.name }}</p>
   <p>UIC: {{ visit.client.uic }}</p>
   {% for result_set, diagnosis in results %}
   <h2>{{ result_set.order.test_type.name }}</h2>
-  <p>เลขตัวอย่าง {{ result_set.order.specimen.number }} · ยืนยันผล {{ result_set.reviewed_at|date:"d/m/Y H:i" }}</p>
+  <p>เลขตัวอย่าง {{ result_set.order.specimen.number }} · ยืนยันผล {{ result_set.reviewed_at|thdate:"datetime" }}</p>
   {% if diagnosis %}<p>ผลสรุป: <strong>{{ diagnosis.result }}</strong></p>{% endif %}
   <table>
     {% for value in result_set.values.all %}
@@ -26,6 +26,6 @@
     {% endfor %}
   </table>
   {% endfor %}
-  <p>พิมพ์โดย {{ user.username }} เมื่อ {{ printed_at|date:"d/m/Y H:i" }}</p>
+  <p>พิมพ์โดย {{ user.username }} เมื่อ {{ printed_at|thdate:"datetime" }}</p>
 </body>
 </html>

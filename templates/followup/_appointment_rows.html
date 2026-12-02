@@ -1,14 +1,14 @@
+{% load ui %}
 <table>
   {% for appointment in rows %}
   <tr>
     <td><a href="{% url 'client_detail' appointment.client_id %}">{{ appointment.client.uic }}</a>
-      {% if appointment.client_id in named %}{{ appointment.client.nickname }}{% endif %}</td>
-    <td>{{ appointment.due_date|date:"d/m/Y" }}</td>
-    <td>{{ appointment.appointment_type.name }}</td>
-    <td>{{ appointment.module.name|default:"-" }}</td>
-    <td><a href="{% url 'appointment_detail' appointment.pk %}">บันทึก</a></td>
+      {% if appointment.client_id in named %}<div class="muted small">{{ appointment.client.nickname }}</div>{% endif %}</td>
+    <td class="nowrap">{{ appointment.due_date|thdate }}</td>
+    <td>{{ appointment.appointment_type.name }}<div class="muted small">{{ appointment.module.name|default:"-" }}</div></td>
+    <td class="num"><a class="btn btn-sm" href="{% url 'appointment_detail' appointment.pk %}">บันทึก</a></td>
   </tr>
   {% empty %}
-  <tr><td>ไม่มี</td></tr>
+  <tr><td class="empty">ไม่มี</td></tr>
   {% endfor %}
 </table>

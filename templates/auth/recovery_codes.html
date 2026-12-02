@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% block title %}รหัสสำรอง{% endblock %}
+{% block main_class %}narrow{% endblock %}
 {% block content %}
-<h1>รหัสสำรอง</h1>
-<p>เก็บรหัสเหล่านี้ไว้ในที่ปลอดภัย แต่ละรหัสใช้ได้ครั้งเดียว และจะไม่แสดงอีก</p>
-<ul>
-  {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
-</ul>
-<p><a href="{% url 'home' %}">ไปหน้าหลัก</a></p>
+<div class="card">
+  <h1>รหัสสำรอง</h1>
+  <p class="alert alert-warn">เก็บรหัสเหล่านี้ไว้ในที่ปลอดภัย แต่ละรหัสใช้ได้ครั้งเดียว และจะไม่แสดงอีก</p>
+  <ul>
+    {% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}
+  </ul>
+  <a class="btn btn-block" href="{% url 'home' %}">บันทึกรหัสแล้ว ไปหน้าหลัก</a>
+</div>
 {% endblock %}
