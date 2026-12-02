@@ -21,6 +21,9 @@ services:
         REQUIREMENTS: requirements-dev.txt
     command: python manage.py runserver 0.0.0.0:8000
     env_file: .env
+    environment:
+      # The new frontend (D91) serves pages on port 3000 and proxies to Django.
+      DJANGO_CSRF_TRUSTED_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
     volumes:
       - .:/app
     ports:
@@ -29,5 +32,20 @@ services:
       db:
         condition: service_healthy
 
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev"
+    environment:
+      DJANGO_URL: http://web:8000
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - web
+
 volumes:
   pgdata:
+  frontend_node_modules:
