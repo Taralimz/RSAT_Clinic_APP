@@ -15,11 +15,16 @@ from visits.encounter import module_worklist, move_step, start_service
 from visits.models import ServiceRecord, ServiceSession, Visit
 from visits.services import (
     VisitError,
+    add_duty,
     close_session,
+    duty_candidates,
+    end_duty,
     move_visit,
     open_session,
     open_sessions,
     queue,
+    session_summary,
+    stale_sessions,
     start_visit,
 )
 
@@ -33,43 +38,80 @@ def _coordinate(value):
         raise VisitError("พิกัดต้องเป็นตัวเลข") from None
 
 
+def _posted_ids(values):
+    if not all(value.isdigit() for value in values):
+        raise Http404
+    return [int(value) for value in values]
+
+
 @site_required
 @require_http_methods(["GET", "POST"])
 def session_list(request):
+    """Open today's round with who is on duty; change the duty roster during the day."""
     site = request.site
     require_site_permission(Perm.QUEUE_MANAGE, site.pk)
     if request.method == "POST":
+        action = request.POST.get("action", "open")
         try:
-            open_session(
-                site,
-                request.POST.get("kind", ""),
-                request.POST.get("location_name", ""),
-                _coordinate(request.POST.get("latitude", "")),
-                _coordinate(request.POST.get("longitude", "")),
-            )
+            if action == "open":
+                open_session(
+                    site,
+                    request.POST.get("kind", ""),
+                    request.POST.get("location_name", ""),
+                    _coordinate(request.POST.get("latitude", "")),
+                    _coordinate(request.POST.get("longitude", "")),
+                    staff_ids=_posted_ids(request.POST.getlist("staff")),
+                )
+            elif action in {"add_duty", "end_duty"}:
+                session = open_sessions(site).filter(
+                    pk=_posted_ids([request.POST.get("session", "")])[0]
+                ).first()
+                user_id = _posted_ids([request.POST.get("user", "")])[0]
+                if session is None:
+                    raise Http404
+                (add_duty if action == "add_duty" else end_duty)(session.pk, user_id)
+            else:
+                raise Http404
         except VisitError as problem:
             messages.error(request, str(problem))
         return redirect("session_list")
-    context = {"sessions": open_sessions(site), "kinds": ServiceSession.Kind.choices}
+    candidates = list(duty_candidates(site))
+    sessions = []
+    for session in open_sessions(site):
+        on_duty = list(session.staff_on_duty.filter(ended_at__isnull=True).select_related("user"))
+        on_ids = {duty.user_id for duty in on_duty}
+        sessions.append((session, on_duty, [u for u in candidates if u.pk not in on_ids]))
+    context = {
+        "sessions": sessions,
+        "stale": stale_sessions(site),
+        "kinds": ServiceSession.Kind.choices,
+        "candidates": candidates,
+    }
     return render(request, "visits/sessions.html", context)
 
 
 @site_required
-@require_POST
+@require_http_methods(["GET", "POST"])
 def session_close(request, session_id):
+    """A summary of the round first; closing needs every case dealt with (D46, D74, D90)."""
     session = ServiceSession.objects.filter(pk=session_id, site=request.site).first()
     if session is None:
         raise Http404
-    try:
-        close_session(session)
-    except VisitError as problem:
-        messages.error(request, str(problem))
-    return redirect("session_list")
+    if request.method == "POST":
+        try:
+            close_session(session)
+        except VisitError as problem:
+            messages.error(request, str(problem))
+            return redirect("session_close", session_id=session.pk)
+        messages.info(request, f"ปิดรอบ {session} แล้ว")
+        return redirect("session_list")
+    return render(request, "visits/session_close.html", {"summary": session_summary(session)})
 
 
 @site_required
 def queue_board(request):
     context = {
+        "stale": stale_sessions(request.site),
         "columns": queue(request.site),
         "modules": available_modules(request.site.pk).order_by("sort_order", "pk"),
     }

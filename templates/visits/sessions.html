@@ -1,35 +1,50 @@
 {% extends "base.html" %}
+{% load ui %}
 {% block title %}รอบบริการ{% endblock %}
 {% block content %}
 <div class="page-head">
-  <div><h1>รอบบริการ</h1><p class="sub">เปิดรอบก่อนเริ่ม Visit ปิดรอบได้เมื่อไม่มีเคสค้างก่อนขั้นรอผล</p></div>
+  <div><h1>รอบบริการวันนี้</h1><p class="sub">เปิดรอบทุกวันก่อนเริ่ม Visit และปิดรอบเมื่อจบวัน เปลี่ยนเจ้าหน้าที่ประจำรอบได้ระหว่างวัน</p></div>
   <div class="actions"><a class="btn btn-secondary" href="{% url 'queue_board' %}">กระดานคิว</a></div>
 </div>
-<div class="layout-side">
-  <section class="card">
-    <h2>รอบที่เปิดอยู่</h2>
-    <table>
-      <tr><th>รอบ</th><th>เปิดเมื่อ</th><th></th></tr>
-      {% for session in sessions %}
-      <tr>
-        <td>{{ session }}</td>
-        <td>{{ session.created_at|date:"H:i" }}</td>
-        <td class="num">
-          <form method="post" action="{% url 'session_close' session.pk %}" class="inline">
-            {% csrf_token %}
-            <button type="submit" class="btn-danger btn-sm" data-confirm="ปิดรอบ {{ session }}? เริ่ม Visit ใหม่ในรอบนี้ไม่ได้อีก">ปิดรอบ</button>
-          </form>
-        </td>
-      </tr>
-      {% empty %}
-      <tr><td colspan="3" class="empty">ยังไม่มีรอบที่เปิดอยู่</td></tr>
-      {% endfor %}
-    </table>
-  </section>
-  <section class="card">
-    <h2>เปิดรอบใหม่</h2>
-    <form method="post">
-      {% csrf_token %}
+{% include "visits/_stale_banner.html" %}
+
+{% for session, on_duty, others in sessions %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ session.get_kind_display }}{% if session.location_name %} · {{ session.location_name }}{% endif %}</h2>
+    <div class="actions"><span class="badge badge-ok">เปิดตั้งแต่ {{ session.created_at|date:"H:i" }}</span>
+      <a class="btn btn-danger btn-sm" href="{% url 'session_close' session.pk %}">ปิดรอบ</a></div>
+  </div>
+  <h3>เจ้าหน้าที่ประจำรอบ</h3>
+  <table>
+    {% for duty in on_duty %}
+    <tr><td>{{ duty.user.username }}</td><td class="muted small">ตั้งแต่ {{ duty.started_at|date:"H:i" }}</td>
+      <td class="num"><form method="post" class="inline">{% csrf_token %}
+        <input type="hidden" name="action" value="end_duty"><input type="hidden" name="session" value="{{ session.pk }}"><input type="hidden" name="user" value="{{ duty.user_id }}">
+        <button type="submit" class="btn-ghost btn-sm" data-confirm="{{ duty.user.username }} ออกจากรอบนี้?">ออกจากรอบ</button></form></td></tr>
+    {% empty %}<tr><td class="empty">ยังไม่มีเจ้าหน้าที่ประจำรอบ</td></tr>{% endfor %}
+  </table>
+  {% if others %}
+  <form method="post" class="inline-form">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_duty"><input type="hidden" name="session" value="{{ session.pk }}">
+    <label for="id_user_{{ session.pk }}" class="sr-only">เพิ่มเจ้าหน้าที่</label>
+    <select id="id_user_{{ session.pk }}" name="user">{% for user in others %}<option value="{{ user.pk }}">{{ user.username }}</option>{% endfor %}</select>
+    <button type="submit" class="btn-secondary btn-sm">+ เพิ่มเข้ารอบ</button>
+  </form>
+  {% endif %}
+</section>
+{% empty %}
+<p class="muted">วันนี้ยังไม่ได้เปิดรอบบริการ</p>
+{% endfor %}
+
+{% if not stale %}
+<section class="card">
+  <h2>เปิดรอบใหม่</h2>
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="open">
+    <div class="form-row">
       <p><label for="id_kind">ประเภท</label>
         <select id="id_kind" name="kind">
           {% for value, label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
@@ -37,12 +52,16 @@
       <p><label for="id_location_name">สถานที่</label>
         <input id="id_location_name" name="location_name" maxlength="200">
         <span class="hint">บังคับสำหรับ Mobile</span></p>
-      <div class="form-row">
-        <p><label for="id_latitude">ละติจูด</label><input id="id_latitude" name="latitude" inputmode="decimal"></p>
-        <p><label for="id_longitude">ลองจิจูด</label><input id="id_longitude" name="longitude" inputmode="decimal"></p>
-      </div>
-      <button type="submit">เปิดรอบ</button>
-    </form>
-  </section>
-</div>
+    </div>
+    <div class="form-row">
+      <p><label for="id_latitude">ละติจูด</label><input id="id_latitude" name="latitude" inputmode="decimal"></p>
+      <p><label for="id_longitude">ลองจิจูด</label><input id="id_longitude" name="longitude" inputmode="decimal"></p>
+    </div>
+    <fieldset><legend>เจ้าหน้าที่ประจำรอบ</legend>
+      {% for user in candidates %}<label><input type="checkbox" name="staff" value="{{ user.pk }}"{% if user.pk == request.user.pk %} checked{% endif %}> {{ user.username }}</label>{% endfor %}
+    </fieldset>
+    <button type="submit">เปิดรอบ</button>
+  </form>
+</section>
+{% endif %}
 {% endblock %}

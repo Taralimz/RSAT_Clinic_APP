@@ -12,10 +12,10 @@ from clients.models import Client
 from clients.services import nickname_visible_ids
 from core.context import get_actor_id, site_scope
 from core.events import publish
-from core.models import ChoiceOption
+from core.models import ChoiceOption, User, UserSite
 from core.modules import available_modules, get_spec
 from core.permissions import Perm, require_site_permission
-from visits.models import ServiceRecord, ServiceSession, Visit, VisitEvent
+from visits.models import ServiceRecord, ServiceSession, SessionStaff, Visit, VisitEvent
 
 
 
@@ -44,25 +44,108 @@ class QueueColumn:
     entries: list = field(default_factory=list)
 
 
-def open_session(site, kind, location_name="", latitude=None, longitude=None):
+def stale_sessions(site):
+    """Sessions of an earlier day that nobody closed (D90)."""
+    return ServiceSession.objects.filter(
+        site=site, closed_at__isnull=True, service_date__lt=timezone.localdate()
+    ).order_by("service_date", "pk")
+
+
+def duty_candidates(site):
+    """Active staff of this site who may be put on duty."""
+    members = UserSite.objects.filter(site=site).values("user_id")
+    return User.objects.filter(pk__in=members, is_active=True).order_by("username")
+
+
+def open_session(site, kind, location_name="", latitude=None, longitude=None, staff_ids=()):
+    """Open today's round. Earlier days must be closed first (D90)."""
     require_site_permission(Perm.QUEUE_MANAGE, site.pk)
+    stale = stale_sessions(site).first()
+    if stale is not None:
+        raise VisitError(f"ยังไม่ได้ปิดรอบ {stale} ปิดรอบของวันก่อนก่อนเปิดรอบวันนี้")
     if kind == ServiceSession.Kind.MOBILE and not location_name.strip():
         raise VisitError("รอบ Mobile ต้องระบุสถานที่")
     if (latitude is None) != (longitude is None):
         raise VisitError("กรอกละติจูดและลองจิจูดให้ครบทั้งคู่")
     if latitude is not None and not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
         raise VisitError("พิกัดไม่ถูกต้อง")
-    return ServiceSession.objects.create(
-        site=site,
-        kind=kind,
-        location_name=location_name.strip(),
-        latitude=latitude,
-        longitude=longitude,
-    )
+    with transaction.atomic():
+        session = ServiceSession.objects.create(
+            site=site,
+            kind=kind,
+            location_name=location_name.strip(),
+            latitude=latitude,
+            longitude=longitude,
+        )
+        for user_id in sorted(set(staff_ids) or {get_actor_id()}):
+            _put_on_duty(session, user_id)
+    return session
 
 
 def open_sessions(site):
-    return ServiceSession.objects.filter(site=site, closed_at__isnull=True).order_by("-pk")
+    """Today's open rounds: the only ones that take new visits."""
+    return ServiceSession.objects.filter(
+        site=site, closed_at__isnull=True, service_date=timezone.localdate()
+    ).order_by("-pk")
+
+
+def _put_on_duty(session, user_id):
+    if not duty_candidates(session.site).filter(pk=user_id).exists():
+        raise VisitError("เลือกได้เฉพาะเจ้าหน้าที่ของสาขานี้ที่ใช้งานอยู่")
+    if session.staff_on_duty.filter(user_id=user_id, ended_at__isnull=True).exists():
+        raise VisitError("เจ้าหน้าที่คนนี้อยู่ในรอบแล้ว")
+    return SessionStaff.objects.create(site_id=session.site_id, session=session, user_id=user_id)
+
+
+def _open_locked(session_id):
+    session = ServiceSession.objects.select_for_update().select_related("site").get(pk=session_id)
+    require_site_permission(Perm.QUEUE_MANAGE, session.site_id)
+    if not session.is_open:
+        raise VisitError("รอบนี้ปิดไปแล้ว")
+    return session
+
+
+def add_duty(session_id, user_id):
+    """Someone joins the round during the day."""
+    with transaction.atomic():
+        return _put_on_duty(_open_locked(session_id), user_id)
+
+
+def end_duty(session_id, user_id):
+    """Someone leaves the round. The time they were on duty is kept."""
+    with transaction.atomic():
+        session = _open_locked(session_id)
+        duty = session.staff_on_duty.filter(user_id=user_id, ended_at__isnull=True).first()
+        if duty is None:
+            raise VisitError("เจ้าหน้าที่คนนี้ไม่ได้อยู่ในรอบ")
+        duty.ended_at = timezone.now()
+        duty.save()
+        return duty
+
+
+@dataclass
+class SessionSummary:
+    session: ServiceSession
+    counts: list
+    blocking: list
+    waiting_results: int
+    staff: list
+
+
+def session_summary(session):
+    """What closing the round will look like: the day's numbers and what still blocks it."""
+    require_site_permission(Perm.QUEUE_MANAGE, session.site_id)
+    visits = session.visits.select_related("client")
+    labels = dict(Visit.Status.choices)
+    unfinished = [visit for visit in visits if visit.status not in Visit.FINISHED]
+    blocking = [visit for visit in unfinished if not _may_outlive_session(visit)]
+    return SessionSummary(
+        session=session,
+        counts=[(labels[status], visits.filter(status=status).count()) for status in Visit.Status.values],
+        blocking=blocking,
+        waiting_results=len(unfinished) - len(blocking),
+        staff=list(session.staff_on_duty.select_related("user")),
+    )
 
 
 def close_session(session):
@@ -78,6 +161,9 @@ def close_session(session):
         session.closed_at = timezone.now()
         session.closed_by_id = get_actor_id()
         session.save()
+        for duty in session.staff_on_duty.filter(ended_at__isnull=True):
+            duty.ended_at = session.closed_at
+            duty.save()
     return session
 
 
@@ -111,6 +197,8 @@ def start_visit(client_id, session, source, source_detail=""):
     require_site_permission(Perm.QUEUE_MANAGE, session.site_id)
     if not session.is_open:
         raise VisitError("รอบบริการนี้ปิดแล้ว")
+    if session.service_date != timezone.localdate():
+        raise VisitError("รอบนี้เป็นของวันก่อน ปิดรอบนั้นแล้วเปิดรอบของวันนี้")
     if not _valid_source(source):
         raise VisitError("ที่มาของเคสไม่ถูกต้อง")
     with site_scope({session.site_id}):

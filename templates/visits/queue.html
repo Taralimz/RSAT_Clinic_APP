@@ -8,6 +8,7 @@
   <div class="actions"><a class="btn btn-secondary" href="{% url 'session_list' %}">รอบบริการ</a>
     {% if nav.register %}<a class="btn" href="{% url 'client_new' %}">+ ลงทะเบียน</a>{% endif %}</div>
 </div>
+{% include "visits/_stale_banner.html" %}
 <div class="board">
   {% for column in columns %}
   <section class="column" aria-labelledby="col-{{ forloop.counter }}">

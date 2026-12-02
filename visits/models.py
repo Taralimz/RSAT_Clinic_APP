@@ -35,6 +35,28 @@ class ServiceSession(SiteScopedModel):
         return self.closed_at is None
 
 
+class SessionStaff(SiteScopedModel):
+    """Who was on duty in a session (D90). Staff may join or leave during the day."""
+
+    session = models.ForeignKey(
+        ServiceSession, on_delete=models.PROTECT, related_name="staff_on_duty"
+    )
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    started_at = models.DateTimeField("เริ่มประจำ", default=timezone.now)
+    ended_at = models.DateTimeField("ออกจากรอบ", null=True, blank=True)
+
+    class Meta:
+        db_table = "session_staff"
+        ordering = ["started_at", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["session", "user"],
+                condition=Q(deleted_at__isnull=True) & Q(ended_at__isnull=True),
+                name="one_active_duty_per_session_user",
+            )
+        ]
+
+
 class Visit(SiteScopedModel):
     """One encounter: one time a client comes for service.
 

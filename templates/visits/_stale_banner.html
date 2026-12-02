@@ -1,0 +1,8 @@
+{% if stale %}
+<div class="alert alert-error" role="alert">
+  <strong>ยังไม่ได้ปิดรอบของวันก่อน</strong> ต้องปิดก่อนจึงจะเปิดรอบวันนี้ได้
+  <ul>
+    {% for session in stale %}<li>{{ session }} · <a href="{% url 'session_close' session.pk %}">ตรวจและปิดรอบ</a></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}ปิดรอบบริการ{% endblock %}
+{% block content %}
+<a class="back" href="{% url 'session_list' %}">รอบบริการ</a>
+<div class="page-head"><div><h1>ปิดรอบ {{ summary.session }}</h1>
+  <p class="sub">ตรวจสรุปของรอบก่อนปิด หลังปิดแล้วเริ่ม Visit ในรอบนี้ไม่ได้อีก</p></div></div>
+
+{% if not summary.session.is_open %}
+<p class="alert alert-note">รอบนี้ปิดแล้วเมื่อ {{ summary.session.closed_at|thdate:"datetime" }}</p>
+{% endif %}
+
+<h2>Visit ในรอบนี้</h2>
+<div class="stats">
+  {% for label, count in summary.counts %}<div class="stat"><div class="value">{{ count }}</div><div class="label">{{ label }}</div></div>{% endfor %}
+</div>
+
+<div class="layout-side">
+  <section class="card {% if summary.blocking %}card-warn{% endif %}">
+    <h2>เคสที่ต้องจัดการก่อนปิด ({{ summary.blocking|length }})</h2>
+    {% if summary.blocking %}
+    <p class="muted small">เลื่อนขั้นให้ถึงขั้นรอผล จบ Visit หรือบันทึกว่าออกก่อนรับบริการ ที่กระดานคิว</p>
+    <table>
+      {% for visit in summary.blocking %}
+      <tr><td><a href="{% url 'client_detail' visit.client_id %}">{{ visit.client.uic }}</a></td>
+        <td>{{ visit.status|badge:visit.get_status_display }}</td></tr>
+      {% endfor %}
+    </table>
+    <a class="btn btn-secondary" href="{% url 'queue_board' %}">ไปกระดานคิว</a>
+    {% else %}
+    <p class="empty">ไม่มี</p>
+    {% endif %}
+    {% if summary.waiting_results %}<p class="alert alert-note">มี {{ summary.waiting_results }} เคสที่รอผลอยู่ จะยังอยู่บนกระดานคิวหลังปิดรอบ</p>{% endif %}
+  </section>
+  <aside>
+    <section class="card">
+      <h2>เจ้าหน้าที่ประจำรอบ</h2>
+      <table>
+        {% for duty in summary.staff %}
+        <tr><td>{{ duty.user.username }}</td><td class="muted small">{{ duty.started_at|date:"H:i" }}–{% if duty.ended_at %}{{ duty.ended_at|date:"H:i" }}{% else %}ปัจจุบัน{% endif %}</td></tr>
+        {% empty %}<tr><td class="empty">ไม่มี</td></tr>{% endfor %}
+      </table>
+    </section>
+    {% if summary.session.is_open %}
+    <form method="post">
+      {% csrf_token %}
+      <button type="submit" class="btn-danger btn-block"{% if summary.blocking %} disabled{% endif %}
+        data-confirm="ปิดรอบ {{ summary.session }}?">ปิดรอบ</button>
+    </form>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}
