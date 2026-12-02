@@ -25,6 +25,7 @@
     {% if nav.register %}<a href="{% url 'client_new' %}">ลงทะเบียน</a>{% endif %}
     {% if nav.queue %}<a href="{% url 'queue_board' %}">กระดานคิว</a>
     <a href="{% url 'session_list' %}">รอบบริการ</a>{% endif %}
+    {% for code, name in nav.modules %}<a href="{% url 'module_work' code %}">{{ name }}</a>{% endfor %}
     {% if nav.lab %}<a href="{% url 'lab_worklist' %}">งาน Lab</a>{% endif %}
     {% if nav.referrals %}<a href="{% url 'referral_list' %}">ส่งต่อ</a>{% endif %}
     {% if nav.facilities %}<a href="{% url 'facility_list' %}">สถานพยาบาลส่งต่อ</a>

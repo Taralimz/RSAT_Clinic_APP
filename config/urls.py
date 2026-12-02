@@ -3,6 +3,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import path
 from django.views.generic import RedirectView
 
+from client360 import views as client360_views
 from clients import views as client_views
 from core import admin_views, settings_views
 from core.auth_views import (
@@ -33,7 +34,12 @@ urlpatterns = [
     path("sites/<int:site_id>/status/", admin_views.site_status, name="site_status"),
     path("clients/", client_views.client_list, name="client_list"),
     path("clients/new/", client_views.client_new, name="client_new"),
-    path("clients/<int:client_id>/", client_views.client_detail, name="client_detail"),
+    path("clients/<int:client_id>/", client360_views.client_profile, name="client_detail"),
+    path(
+        "clients/<int:client_id>/services/",
+        client360_views.client_add_service,
+        name="client_add_service",
+    ),
     path("clients/<int:client_id>/reveal/", client_views.client_reveal, name="client_reveal"),
     path("clients/<int:client_id>/visit/", visit_views.visit_start, name="visit_start"),
     path("sessions/", visit_views.session_list, name="session_list"),
@@ -42,6 +48,7 @@ urlpatterns = [
     path("visits/<int:visit_id>/move/", visit_views.visit_move, name="visit_move"),
     path("visits/<int:visit_id>/services/", visit_views.service_start, name="service_start"),
     path("services/<int:record_id>/step/", visit_views.service_step, name="service_step"),
+    path("services/<slug:code>/", visit_views.module_work, name="module_work"),
     path("visits/<int:visit_id>/pretest/", testing_views.pretest, name="pretest"),
     path("settings/options/", settings_views.option_list, name="option_list"),
     path("settings/tests/", settings_views.test_type_list, name="test_type_list"),

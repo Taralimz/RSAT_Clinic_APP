@@ -1,0 +1,58 @@
+"""Client 360 pages: the profile and Add Service (D76-D78)."""
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.http import Http404
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+from client360.services import build_profile, viewable_client
+from clients.services import can_reveal_pii
+from core.current_site import site_required
+from core.modules import available_modules
+from core.permissions import FULL, Perm, site_levels
+from visits.encounter import add_service
+from visits.models import Visit
+from visits.services import VisitError, open_sessions
+from visits.views import visit_sources
+
+
+@site_required
+def client_profile(request, client_id):
+    try:
+        profile = build_profile(client_id, request.site)
+    except PermissionDenied:
+        raise Http404 from None
+    context = {"profile": profile, "client": profile.client, "can_reveal": can_reveal_pii()}
+    if site_levels(Perm.QUEUE_MANAGE).get(request.site.pk) == FULL:
+        context.update(
+            can_start_visit=True,
+            sessions=open_sessions(request.site),
+            sources=visit_sources(),
+            first_services=available_modules(request.site.pk).order_by("sort_order", "pk"),
+        )
+    return render(request, "clients/detail.html", context)
+
+
+@site_required
+@require_POST
+def client_add_service(request, client_id):
+    """Add a service to the client's unfinished encounter at this site."""
+    try:
+        viewable_client(client_id)
+    except PermissionDenied:
+        raise Http404 from None
+    encounter = (
+        Visit.objects.filter(client_id=client_id, site=request.site)
+        .exclude(status__in=Visit.FINISHED)
+        .first()
+    )
+    if encounter is None:
+        messages.error(request, "เริ่ม Visit ก่อนจึงจะเพิ่มบริการได้")
+    else:
+        try:
+            add_service(encounter.pk, request.POST.get("module", ""))
+        except VisitError as problem:
+            messages.error(request, str(problem))
+        except PermissionDenied:
+            messages.error(request, "ไม่มีสิทธิ์เพิ่มบริการนี้ หรือสาขานี้ไม่ได้เปิดบริการนี้")
+    return redirect("client_detail", client_id=client_id)

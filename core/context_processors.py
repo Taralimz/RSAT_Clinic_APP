@@ -1,3 +1,5 @@
+from core.current_site import get_current_site
+from core.modules import usable_modules
 from core.permissions import FULL, Perm, has_permission_at_any_site, site_levels
 
 
@@ -17,5 +19,14 @@ def nav(request):
             "facilities": FULL in site_levels(Perm.SITE_SETTINGS).values(),
             "staff": bool(site_levels(Perm.USER_MANAGE)),
             "sites": has_permission_at_any_site(Perm.SYSTEM_MANAGE),
+            "modules": _modules(request),
         }
     }
+
+
+def _modules(request):
+    """Service-centric entry points: modules the user may use at the current site."""
+    site = getattr(request, "site", None) or get_current_site(request)
+    if site is None:
+        return []
+    return [(module.code, module.name) for module in usable_modules(site.pk)]

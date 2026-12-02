@@ -11,7 +11,7 @@ class TestingConfig(AppConfig):
     def ready(self):
         from core.modules import ModuleSpec, register
         from core.permissions import Perm
-        from modules.testing import flow
+        from modules.testing import flow, profile
         from modules.testing.notification import before_close
 
         register(
@@ -24,5 +24,7 @@ class TestingConfig(AppConfig):
                 step_links=flow.STEP_LINKS,
                 specimen_step=flow.SPECIMEN,
                 steps_after_session=frozenset({flow.WAITING_RESULT, flow.POSTTEST}),
+                panel=profile.panel,
+                timeline=profile.timeline,
             )
         )

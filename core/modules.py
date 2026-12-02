@@ -8,12 +8,16 @@ A module is usable at a site only when all three hold:
 Core and shared apps talk to modules only through this registry and core.events.
 """
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Callable, Optional
 
 from django.core.exceptions import PermissionDenied
 
 from core.models import ServiceModule, SiteServiceModule
+from core.context import get_actor_id
 from core.permissions import (
+    ASSIGNED,
+    FULL,
     Perm,
     has_permission_at_any_site,
     require_site_permission,
@@ -44,6 +48,10 @@ class ModuleSpec:
     specimen_step: str = ""
     # Steps that may stay open after the service session closes (waiting for results).
     steps_after_session: frozenset = frozenset()
+    # Client 360 hooks, called only for viewers allowed to see this module (D77):
+    # panel(client, site_id) -> Panel, timeline(client, site_id) -> [TimelineItem].
+    panel: Optional[Callable] = None
+    timeline: Optional[Callable] = None
 
     def __hash__(self):
         return hash(self.code)
@@ -59,6 +67,29 @@ class ModuleSpec:
         if code not in codes or code == codes[-1]:
             return None
         return codes[codes.index(code) + 1]
+
+
+@dataclass(frozen=True)
+class Alert:
+    text: str
+    url: str = ""
+
+
+@dataclass(frozen=True)
+class Panel:
+    """A module's summary on the Client 360 page: (label, value) lines and alerts."""
+
+    lines: tuple = ()
+    alerts: tuple = ()
+    links: tuple = ()  # ((label, url), ...)
+
+
+@dataclass(frozen=True)
+class TimelineItem:
+    at: datetime
+    title: str
+    detail: str = ""
+    url: str = ""
 
 
 _REGISTRY: dict[str, ModuleSpec] = {}
@@ -96,9 +127,34 @@ def usable_modules(site_id):
     """Available modules the actor may record at this site."""
     return [
         module
-        for module in available_modules(site_id)
+        for module in available_modules(site_id).order_by("sort_order", "pk")
         if site_levels(_REGISTRY[module.code].record_permission).get(site_id) is not None
     ]
+
+
+def viewable_modules(site_id, client_id):
+    """Modules whose Client 360 sections this viewer may see for this client (D77).
+
+    The viewer needs the module's record permission at the site. ASSIGNED level
+    counts only for clients assigned to the viewer there. Highly sensitive modules
+    need FULL level.
+    """
+    from clients.models import ClientAssignment
+
+    allowed = []
+    for module in available_modules(site_id).order_by("sort_order", "pk"):
+        level = site_levels(_REGISTRY[module.code].record_permission).get(site_id)
+        if level == FULL:
+            allowed.append(module)
+        elif (
+            level == ASSIGNED
+            and module.sensitivity != ServiceModule.Sensitivity.HIGH
+            and ClientAssignment.objects.filter(
+                client_id=client_id, site_id=site_id, user_id=get_actor_id()
+            ).exists()
+        ):
+            allowed.append(module)
+    return allowed
 
 
 def require_module(site_id, code, *, full=True):

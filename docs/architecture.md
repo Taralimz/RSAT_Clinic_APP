@@ -210,7 +210,14 @@ Module ส่ง event ผ่าน `core.events.publish(...)` ซึ่งบ�
 - Client-centric: ค้นหา → โปรไฟล์ → เพิ่มบริการ
 - Service-centric: เมนู Module → รายการงานของ Module → ค้นหาหรือลงทะเบียน → บันทึก
 
-ทั้งสองช่องทางเรียกบริการเดียวกัน: `visits.encounter.add_service(client, module, encounter=None)` ถ้ายังไม่มี Encounter วันนี้ ระบบจะสร้างให้
+ทั้งสองช่องทางเรียกบริการเดียวกันคือ `visits.encounter.add_service(encounter_id, module_code)`
+
+**สิ่งที่ทำแล้วใน R3:**
+- `client360/` (ชั้น Shared) ประกอบหน้าโปรไฟล์ด้วย `build_profile(client_id, site)` จากทะเบียน, Encounter Engine, นัด, ส่งต่อ และ hook `panel` / `timeline` ของแต่ละ Module ใน `ModuleSpec`
+- แสดงเฉพาะข้อมูลของสาขาที่กำลังทำงาน (D76) Module ที่ผู้ดูไม่มีสิทธิ์จะไม่ถูกเรียกเลย (D77)
+- Add Service ต้องมี Encounter ที่ยังไม่จบที่สาขานี้ เพราะการเริ่ม Encounter ต้องเลือกรอบบริการและที่มาของเคส ฟอร์ม "เริ่ม Visit" จึงให้เลือกบริการแรกได้ในขั้นเดียว (D78)
+- ช่องทาง service-centric คือ `/services/<code>/` และเมนูแสดงเฉพาะ Module ที่ผู้ใช้มีสิทธิ์ในสาขาปัจจุบัน (D79)
+- ยังไม่ทำ: เอกสารและความยินยอม (รอ Q11), ข้อมูลข้ามสาขาแบบมี audit
 
 ## 9. โครงสร้างโฟลเดอร์
 
@@ -238,11 +245,11 @@ api/             REST v1
 | ระยะ | งาน | ผลต่อของที่มีอยู่ |
 | --- | --- | --- |
 | **R0** | อนุมัติเอกสารนี้ และอัปเดต CLAUDE.md กับ design.md ให้ขอบเขตเป็น Community Health Service Platform | — |
-| | **สถานะ (2 ธ.ค. 2026):** R0, R1, R2a และ R2b เสร็จแล้ว ถัดไปคือ R3 | |
+| | **สถานะ (2 ธ.ค. 2026):** R0, R1, R2a, R2b และ R3 เสร็จแล้ว ถัดไปคือ R4 | |
 | **R1 แกน** | `service_module`, `site_service_module`, `service_record`, `service_episode`, `core/modules.py`, `core/events.py`, เทสต์กฎ import | เพิ่มตาราง ไม่แก้ของเดิม |
 | **R2a ย้าย Testing** | Module `modules/testing` (Pre-test, การแจ้งผล, หน้า Pre/Post-test) เพิ่ม `service_record` ใน `lab_order` และ `risk_assessment` พร้อม backfill งานต่อ M5 สร้างผ่าน event `testing.first_notification` การปิด Encounter ถาม Module ผ่าน hook `before_close` | เสร็จแล้ว เทสต์เดิมผ่านทั้งหมด |
 | **R2b คิวทั่วไป** | เปลี่ยนสถานะ Encounter เป็นสถานะทั่วไป (รอ, กำลังรับบริการ, เสร็จ, ออกก่อน) และย้ายขั้น Pre-test → เจาะเลือด → รอผล → Post-test ไปเป็นขั้นของ service record `testing` ปรับกระดานคิวและงาน Lab ย้ายตาราง `result_notification` ไปอยู่ใน Module | เสร็จแล้ว กระดานคิวแบ่งคอลัมน์ตามขั้นของแต่ละ Module (D73) ข้อมูลเดิมแปลงด้วย visits 0010 ซึ่งย้อนกลับได้ |
-| **R3 Client 360** | หน้าโปรไฟล์, Timeline, Add Service, ช่องทาง service-centric | แทนหน้า `client_detail` |
+| **R3 Client 360** | หน้าโปรไฟล์, Timeline, Add Service, ช่องทาง service-centric | เสร็จแล้ว (D76–D79) แทนหน้า `client_detail` เดิม |
 | **R4 Shared** | ส่งต่อแบบทั่วไปรวมถึงภายใน (ปรับ M6), M7 นัดหมายผูก Module/Episode, สิทธิการรักษาย้ายไปไว้ที่ client, `client_identifier` (HN) | ปรับ M6 ที่เพิ่งทำ |
 | **R5 รายงาน** | M8 บน view ที่นับคน, ครั้ง, รายการ และ episode | — |
 | **R6 Module ใหม่** | Module ต่อเนื่องตัวแรก (เสนอ PrEP) เพื่อพิสูจน์ว่า episode, ส่งต่อภายใน และ cascade ทำงาน | — |

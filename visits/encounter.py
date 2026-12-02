@@ -3,13 +3,20 @@
 One client → many encounters (visit) → many service records → module-specific rows.
 Continuous modules link records through a service episode.
 """
+from dataclasses import dataclass
+
 from django.db import transaction
+from django.db.models import Max
+from django.urls import reverse
 from django.utils import timezone
+
+from clients.models import ClientAssignment
+from core.context import get_actor_id
 
 from core.events import publish
 from core.models import ServiceModule
 from core.modules import available_modules, get_spec, require_module
-from core.permissions import Perm, require_site_permission
+from core.permissions import FULL, Perm, require_site_permission, site_levels
 from visits.models import ServiceEpisode, ServiceRecord, ServiceStepEvent, Visit, VisitEvent
 from visits.services import VisitError
 
@@ -224,3 +231,54 @@ def end_episode(episode_id, *, reason, ended_on=None):
             module=episode.module.code,
         )
         return episode
+
+
+# Service-centric entry (D79)
+
+
+@dataclass(frozen=True)
+class WorkItem:
+    record: ServiceRecord
+    entered_at: object
+    step_label: str
+    link_label: str
+    link_url: str
+
+
+def module_worklist(site_id, code):
+    """Open service records and active episodes of one module at a site.
+
+    Staff with ASSIGNED level see only clients assigned to them at this site.
+    """
+    module, spec = require_module(site_id, code, full=False)
+    records = (
+        ServiceRecord.objects.filter(site_id=site_id, module=module, status=R.IN_PROGRESS)
+        .select_related("encounter__client")
+        .annotate(entered_at=Max("step_events__at"))
+        .order_by("entered_at", "pk")
+    )
+    episodes = ServiceEpisode.objects.filter(
+        site_id=site_id, module=module, status=ServiceEpisode.Status.ACTIVE
+    ).select_related("client")
+    if site_levels(spec.record_permission).get(site_id) != FULL:
+        assigned = ClientAssignment.objects.filter(
+            site_id=site_id, user_id=get_actor_id()
+        ).values("client_id")
+        records = records.filter(client_id__in=assigned)
+        episodes = episodes.filter(client_id__in=assigned)
+    items = []
+    for record in records:
+        link_label, link_url = "", ""
+        if record.step in spec.step_links:
+            link_label, url_name = spec.step_links[record.step]
+            link_url = reverse(url_name, args=[record.encounter_id])
+        items.append(
+            WorkItem(
+                record,
+                record.entered_at or record.created_at,
+                spec.step_label(record.step) if record.step else record.get_status_display(),
+                link_label,
+                link_url,
+            )
+        )
+    return module, items, list(episodes.order_by("started_on", "pk"))

@@ -2,12 +2,32 @@
 {% block title %}{{ client.uic }}{% endblock %}
 {% block content %}
 <h1>{{ client.uic }}</h1>
-{% if nickname %}<p>ชื่อเล่น: {{ nickname }}</p>{% endif %}
-{% if can_start_visit %}
-<h2>Visit</h2>
-{% if unfinished %}
-<p>มี Visit ที่ยังไม่เสร็จ สถานะ: {{ unfinished.get_status_display }} <a href="{% url 'queue_board' %}">ดูกระดานคิว</a></p>
-{% elif sessions %}
+{% if profile.nickname %}<p>ชื่อเล่น: {{ profile.nickname }}</p>{% endif %}
+<p>แสดงเฉพาะข้อมูลของสาขา {{ request.site.name }}</p>
+
+{% if profile.alerts %}
+<h2>ต้องดำเนินการ</h2>
+<ul>
+  {% for alert in profile.alerts %}
+  <li>{% if alert.url %}<a href="{{ alert.url }}">{{ alert.text }}</a>{% else %}{{ alert.text }}{% endif %}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+<h2>Visit วันนี้</h2>
+{% if profile.unfinished %}
+<p>มี Visit ที่ยังไม่เสร็จ สถานะ: {{ profile.unfinished.get_status_display }}
+  {% if nav.queue %}<a href="{% url 'queue_board' %}">ดูกระดานคิว</a>{% endif %}</p>
+{% if profile.addable_modules %}
+<form method="post" action="{% url 'client_add_service' client.pk %}">
+  {% csrf_token %}
+  {% for module in profile.addable_modules %}
+  <button type="submit" name="module" value="{{ module.code }}">เพิ่มบริการ {{ module.name }}</button>
+  {% endfor %}
+</form>
+{% endif %}
+{% elif can_start_visit %}
+{% if sessions %}
 <form method="post" action="{% url 'visit_start' client.pk %}">
   {% csrf_token %}
   <p><label for="id_session">รอบบริการ</label>
@@ -20,12 +40,72 @@
     </select></p>
   <p><label for="id_source_detail">รายละเอียดที่มา เช่น แพลตฟอร์ม</label>
     <input id="id_source_detail" name="source_detail" maxlength="100"></p>
+  <p><label for="id_module">บริการแรก</label>
+    <select id="id_module" name="module">
+      <option value="">ยังไม่เลือก (รอเลือกบริการที่กระดานคิว)</option>
+      {% for module in first_services %}<option value="{{ module.code }}">{{ module.name }}</option>{% endfor %}
+    </select></p>
   <button type="submit">เริ่ม Visit</button>
 </form>
 {% else %}
 <p>ยังไม่มีรอบบริการที่เปิดอยู่ <a href="{% url 'session_list' %}">เปิดรอบบริการ</a></p>
 {% endif %}
+{% else %}
+<p>ไม่มี Visit ที่กำลังดำเนินการ</p>
 {% endif %}
+
+{% for section in profile.sections %}
+<h2>{{ section.module.name }}</h2>
+{% if section.panel.lines %}
+<table>
+  {% for label, value in section.panel.lines %}<tr><th>{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% for label, url in section.panel.links %}<a href="{{ url }}">{{ label }}</a> {% endfor %}
+{% endfor %}
+
+{% if profile.active_episodes or profile.ended_episodes %}
+<h2>การดูแลต่อเนื่อง</h2>
+<table>
+  {% for episode in profile.active_episodes %}
+  <tr><td>{{ episode.module.name }}</td><td>กำลังดูแล ตั้งแต่ {{ episode.started_on|date:"d/m/Y" }}</td></tr>
+  {% endfor %}
+  {% for episode in profile.ended_episodes %}
+  <tr><td>{{ episode.module.name }}</td>
+    <td>สิ้นสุด {{ episode.started_on|date:"d/m/Y" }} – {{ episode.ended_on|date:"d/m/Y" }} ({{ episode.end_reason }})</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if profile.appointments is not None %}
+<h2>นัดหมาย</h2>
+<table>
+  {% for appointment in profile.appointments %}
+  <tr><td>{{ appointment.due_date|date:"d/m/Y" }}</td><td>{{ appointment.appointment_type.name }}</td>
+    <td>{{ appointment.get_status_display }}</td></tr>
+  {% empty %}<tr><td>ไม่มีนัด</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+{% if profile.referrals is not None %}
+<h2>ส่งต่อ</h2>
+<table>
+  {% for referral in profile.referrals %}
+  <tr><td><a href="{% url 'referral_detail' referral.pk %}">{{ referral.reason }}</a></td>
+    <td>{{ referral.get_status_display }}</td></tr>
+  {% empty %}<tr><td>ไม่มีการส่งต่อ</td></tr>{% endfor %}
+</table>
+{% endif %}
+
+<h2>ประวัติ</h2>
+<table>
+  {% for item in profile.timeline %}
+  <tr><td>{{ item.at|date:"d/m/Y H:i" }}</td>
+    <td>{% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</td>
+    <td>{{ item.detail }}</td></tr>
+  {% empty %}<tr><td>ยังไม่มีประวัติที่สาขานี้</td></tr>{% endfor %}
+</table>
+
 {% if can_reveal %}
 <h2>ข้อมูลระบุตัวตน</h2>
 <p>การเปิดดูจะถูกบันทึกทุกครั้ง</p>

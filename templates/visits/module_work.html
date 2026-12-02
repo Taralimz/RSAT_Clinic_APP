@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ module.name }}{% endblock %}
+{% block content %}
+<h1>{{ module.name }}</h1>
+<p><a href="{% url 'client_list' %}">ค้นหาผู้รับบริการ</a>{% if nav.register %} · <a href="{% url 'client_new' %}">ลงทะเบียนใหม่</a>{% endif %}
+  · เพิ่มบริการได้ที่หน้าผู้รับบริการ</p>
+<h2>กำลังให้บริการ ({{ items|length }})</h2>
+<table>
+  {% for item in items %}
+  <tr>
+    <td><a href="{% url 'client_detail' item.record.client_id %}">{{ item.record.encounter.client.uic }}</a>
+      {% if item.record.client_id in named %}{{ item.record.encounter.client.nickname }}{% endif %}</td>
+    <td>{{ item.step_label }}</td>
+    <td>รอ {{ item.entered_at|timesince }}</td>
+    <td>{% if item.link_url %}<a href="{{ item.link_url }}">{{ item.link_label }}</a>{% endif %}</td>
+  </tr>
+  {% empty %}
+  <tr><td>ไม่มีเคส</td></tr>
+  {% endfor %}
+</table>
+{% if module.kind == "continuous" %}
+<h2>อยู่ในความดูแล ({{ episodes|length }})</h2>
+<table>
+  {% for episode in episodes %}
+  <tr>
+    <td><a href="{% url 'client_detail' episode.client_id %}">{{ episode.client.uic }}</a>
+      {% if episode.client_id in named %}{{ episode.client.nickname }}{% endif %}</td>
+    <td>เริ่ม {{ episode.started_on|date:"d/m/Y" }}</td>
+  </tr>
+  {% empty %}
+  <tr><td>ไม่มี</td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

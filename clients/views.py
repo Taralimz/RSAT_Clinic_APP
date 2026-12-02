@@ -8,7 +8,6 @@ from clients.forms import ClientRegistrationForm
 from clients.models import Client
 from clients.services import (
     UnconfirmedMatches,
-    can_reveal_pii,
     find_matches,
     link_existing_client,
     nickname_visible_ids,
@@ -17,9 +16,7 @@ from clients.services import (
     viewable_clients,
 )
 from core.current_site import site_required
-from core.permissions import FULL, Perm, require_site_permission, site_levels
-from visits.services import open_sessions, unfinished_visit
-from visits.views import visit_sources
+from core.permissions import Perm, require_site_permission
 
 PAGE_SIZE = 50
 
@@ -76,24 +73,6 @@ def _viewable_client(client_id):
     if client is None:
         raise Http404
     return client
-
-
-@site_required
-def client_detail(request, client_id):
-    client = _viewable_client(client_id)
-    context = {
-        "client": client,
-        "nickname": client.nickname if client.pk in nickname_visible_ids([client.pk]) else "",
-        "can_reveal": can_reveal_pii(),
-    }
-    if site_levels(Perm.QUEUE_MANAGE).get(request.site.pk) == FULL:
-        context.update(
-            can_start_visit=True,
-            sessions=open_sessions(request.site),
-            sources=visit_sources(),
-            unfinished=unfinished_visit(client.pk),
-        )
-    return render(request, "clients/detail.html", context)
 
 
 @never_cache
